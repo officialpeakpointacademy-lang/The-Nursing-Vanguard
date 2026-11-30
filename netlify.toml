@@ -8,14 +8,9 @@
   node_bundler = "esbuild"
   included_files = ["public/**"]
 
-# Member portal route
-[[redirects]]
-  from = "/member"
-  to = "/dashboard.html"
-  status = 200
-
-# Express API and application routes
+# TEMPORARY MAINTENANCE MODE
 [[redirects]]
   from = "/*"
-  to = "/.netlify/functions/api/:splat"
+  to = "/maintenance.html"
   status = 200
+  force = true

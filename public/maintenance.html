@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Nursing Vanguard | Maintenance</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(135deg, #071a45, #123F9C, #0B2D72);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 25px;
+      overflow: hidden;
+    }
+
+    .container {
+      max-width: 650px;
+      width: 100%;
+      text-align: center;
+      padding: 45px 30px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(15px);
+      border-radius: 24px;
+      box-shadow: 0 25px 70px rgba(0,0,0,0.3);
+    }
+
+    .logo {
+      width: 100px;
+      height: 100px;
+      object-fit: cover;
+      border-radius: 50%;
+      margin-bottom: 25px;
+      border: 3px solid white;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 9px 17px;
+      border-radius: 50px;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      font-size: 12px;
+      letter-spacing: 2px;
+      font-weight: bold;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      font-size: clamp(32px, 6vw, 50px);
+      line-height: 1.15;
+      margin-bottom: 18px;
+      font-weight: 800;
+    }
+
+    h1 span {
+      color: #8DB8FF;
+    }
+
+    .description {
+      color: #dce7ff;
+      line-height: 1.8;
+      font-size: 16px;
+      margin-bottom: 25px;
+    }
+
+    .divider {
+      width: 60px;
+      height: 4px;
+      background: #fff;
+      border-radius: 20px;
+      margin: 25px auto;
+    }
+
+    .message {
+      font-size: 17px;
+      line-height: 1.8;
+      font-weight: 500;
+    }
+
+    .footer {
+      margin-top: 35px;
+      font-size: 13px;
+      color: #b8ccf5;
+      letter-spacing: 1px;
+    }
+
+    .pulse {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #8DB8FF;
+      margin-right: 8px;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.4); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 35px 22px;
+      }
+
+      .logo {
+        width: 80px;
+        height: 80px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <img src="/assets/logo.jpg" alt="The Nursing Vanguard Logo" class="logo">
+
+    <div class="tag">
+      <span class="pulse"></span>
+      SYSTEM UPGRADE IN PROGRESS
+    </div>
+
+    <h1>Something <span>Greater</span> Is Coming.</h1>
+
+    <p class="description">
+      The Nursing Vanguard platform is temporarily unavailable
+      as we prepare for our next chapter.
+    </p>
+
+    <div class="divider"></div>
+
+    <p class="message">
+      We are working behind the scenes to bring you an improved
+      experience, new possibilities and a stronger platform
+      for learning, growth and excellence.
+    </p>
+
+    <p class="message" style="margin-top: 20px;">
+      This isn't the end of what we built.<br>
+      <strong>It's the beginning of something bigger.</strong>
+    </p>
+
+    <div class="footer">
+      THE NURSING VANGUARD<br>
+      LEARN. SHARE. GROW. LEAD.
+    </div>
+
+  </main>
+
+</body>
+</html>
