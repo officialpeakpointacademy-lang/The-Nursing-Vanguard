@@ -316,6 +316,369 @@ mobileOverlay.addEventListener(
   }
 );
 
+/* =========================================
+   COURSE STUDY MATERIALS
+========================================= */
+
+async function loadCourseMaterials() {
+
+  const params = new URLSearchParams(
+    window.location.search
+  );
+
+  const courseId = params.get("course");
+
+  const section = document.getElementById(
+    "courseMaterialsSection"
+  );
+
+  const container = document.getElementById(
+    "courseMaterialsContainer"
+  );
+
+  if (!section || !container) return;
+
+  section.style.display = "block";
+
+  container.innerHTML = `
+    <p>Loading study materials...</p>
+  `;
+
+  try {
+
+    const response = await fetch(
+      `/api/courses/${encodeURIComponent(courseId)}/content`
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        "Unable to load materials."
+      );
+    }
+
+    const data = await response.json();
+
+    const materials = (data.content || [])
+      .filter(item => item.type === "material");
+
+    if (!materials.length) {
+
+      container.innerHTML = `
+        <div class="course-section-card">
+
+          <div class="course-section-card-icon">
+            📭
+          </div>
+
+          <h4>No Materials Yet</h4>
+
+          <p>
+            Study materials for this course
+            haven't been added yet.
+          </p>
+
+        </div>
+      `;
+
+      section.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+      return;
+
+    }
+
+    container.innerHTML = materials.map(item => {
+
+      const title =
+        escapeCourseHTML(item.title || "");
+
+      const description =
+        escapeCourseHTML(
+          item.description || ""
+        );
+
+      const body =
+        escapeCourseHTML(
+          item.body || ""
+        );
+
+      const url =
+        safeCourseURL(item.url || "");
+
+      const filename =
+        escapeCourseHTML(
+          item.originalFilename || ""
+        );
+
+      const isUploaded =
+        Boolean(item.storagePath);
+
+      return `
+        <article class="course-section-card">
+
+          <div class="course-section-card-icon">
+            ${
+              isUploaded
+                ? "📁"
+                : "📖"
+            }
+          </div>
+
+          <h4>${title}</h4>
+
+          ${
+            description
+              ? `<p>${description}</p>`
+              : ""
+          }
+
+          ${
+            isUploaded
+              ? `
+                <div class="course-material-file">
+
+                  <p>
+                    <strong>File:</strong>
+                    ${filename}
+                  </p>
+
+                  <button
+                    type="button"
+                    class="secondary-btn course-material-download"
+                    data-material-id="${escapeCourseHTML(item.id)}"
+                  >
+                    Download / Open File
+                  </button>
+
+                </div>
+              `
+              : ""
+          }
+
+          ${
+            body
+              ? `
+                <div class="course-material-body">
+
+                  ${body.replace(/\n/g, "<br>")}
+
+                </div>
+              `
+              : ""
+          }
+
+          ${
+            url
+              ? `
+                <a
+                  href="${url}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="secondary-btn"
+                >
+                  Open External Material
+                </a>
+              `
+              : ""
+          }
+
+        </article>
+      `;
+
+    }).join("");
+
+    // Attach download handlers
+    container
+      .querySelectorAll(
+        ".course-material-download"
+      )
+      .forEach(button => {
+
+        button.addEventListener(
+          "click",
+          () => downloadCourseMaterial(
+            button.dataset.materialId,
+            button
+          )
+        );
+
+      });
+
+    section.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } catch (error) {
+
+    console.error(
+      "Materials loading error:",
+      error
+    );
+
+    container.innerHTML = `
+      <div class="course-section-card">
+
+        <h4>Error</h4>
+
+        <p>
+          Unable to load study materials.
+          Please try again.
+        </p>
+
+      </div>
+    `;
+
+  }
+
+}
+
+
+/* =========================================
+   MEMBER MATERIAL DOWNLOAD
+========================================= */
+
+async function downloadCourseMaterial(
+  materialId,
+  button
+) {
+
+  if (!materialId) return;
+
+  const originalText =
+    button.textContent;
+
+  button.disabled = true;
+
+  button.textContent =
+    "Preparing file...";
+
+  try {
+
+    const response = await fetch(
+      `/api/course-materials/${encodeURIComponent(materialId)}/download`
+    );
+
+    const data =
+      await response.json();
+
+    if (!response.ok) {
+
+      throw new Error(
+        data.message ||
+        "Unable to access this file."
+      );
+
+    }
+
+    if (!data.downloadURL) {
+
+      throw new Error(
+        "Download link was not returned."
+      );
+
+    }
+
+    // Open signed file link
+    const link =
+      document.createElement("a");
+
+    link.href = data.downloadURL;
+
+    link.target = "_blank";
+
+    link.rel = "noopener noreferrer";
+
+    link.download =
+      data.filename || "";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    button.textContent =
+      "File opened";
+
+  } catch (error) {
+
+    console.error(
+      "Material download error:",
+      error
+    );
+
+    window.alert(
+      error.message ||
+      "Unable to open material."
+    );
+
+    button.textContent =
+      originalText;
+
+  } finally {
+
+    button.disabled = false;
+
+    if (
+      button.textContent ===
+      "Preparing file..."
+    ) {
+      button.textContent =
+        originalText;
+    }
+
+  }
+
+}
+
+/* =========================================
+   HTML ESCAPING
+========================================= */
+
+function escapeCourseHTML(value) {
+
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+}
+
+
+/* =========================================
+   SAFE MATERIAL LINKS
+========================================= */
+
+function safeCourseURL(value) {
+
+  try {
+
+    const url = new URL(
+      value,
+      window.location.origin
+    );
+
+    if (
+      url.protocol !== "https:" &&
+      url.protocol !== "http:"
+    ) {
+      return "";
+    }
+
+    return escapeCourseHTML(url.href);
+
+  } catch {
+
+    return "";
+
+  }
+
+}
 
 
 /* =========================================

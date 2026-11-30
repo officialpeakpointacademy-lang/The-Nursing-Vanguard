@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Weekly Assessments | The Nursing Vanguard</title>
+  <link rel="stylesheet" href="/css/style.css">
+
+  <style>
+    .wa-member-page {
+      max-width: 1100px;
+      margin: auto;
+      padding: 24px;
+    }
+
+    .wa-member-header {
+      margin-bottom: 24px;
+    }
+
+    .wa-member-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+      margin: 20px 0;
+    }
+
+    .wa-member-stat {
+      padding: 22px;
+      border-radius: 16px;
+      background: var(--card-bg, #fff);
+      border: 1px solid rgba(128,128,128,.2);
+    }
+
+    .wa-member-stat h3 {
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .wa-member-stat .value {
+      font-size: 28px;
+      font-weight: 800;
+    }
+
+    .wa-member-card {
+      padding: 20px;
+      margin: 18px 0;
+      border-radius: 16px;
+      background: var(--card-bg, #fff);
+      border: 1px solid rgba(128,128,128,.2);
+    }
+
+    .wa-member-table-wrapper {
+      overflow-x: auto;
+    }
+
+    .wa-member-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+    }
+
+    .wa-member-table th,
+    .wa-member-table td {
+      padding: 12px;
+      border-bottom: 1px solid rgba(128,128,128,.2);
+      text-align: left;
+    }
+
+    .wa-member-badge {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .wa-member-badge.present {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .wa-member-badge.absent {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .wa-member-badge.ineligible {
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .wa-member-error {
+      padding: 15px;
+      color: #b91c1c;
+    }
+
+
+/* WEEKLY ASSESSMENT SIDEBAR LAYOUT */
+.wa-app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.wa-sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--card-bg, #fff);
+  border-right: 1px solid rgba(128,128,128,.2);
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  z-index: 1000;
+}
+
+.wa-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  margin-bottom: 22px;
+  font-weight: 800;
+}
+
+.wa-sidebar-brand img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.wa-sidebar .sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wa-sidebar .nav-item {
+  text-decoration: none;
+}
+
+.wa-sidebar .nav-item.active {
+  background: var(--primary-color, #1d4ed8);
+  color: white;
+  border-radius: 10px;
+}
+
+.wa-main-content {
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.wa-topbar {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px 24px;
+  border-bottom: 1px solid rgba(128,128,128,.2);
+}
+
+.wa-menu-toggle {
+  display: none;
+  border: none;
+  background: transparent;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.wa-member-page {
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .wa-sidebar {
+    position: fixed;
+    top: 0;
+    left: -280px;
+    bottom: 0;
+    width: 260px;
+    transition: left .25s ease;
+    overflow-y: auto;
+    box-shadow: none;
+  }
+
+  .wa-sidebar.wa-open {
+    left: 0;
+    box-shadow: 5px 0 20px rgba(0,0,0,.15);
+  }
+
+  .wa-menu-toggle {
+    display: block;
+  }
+
+  .wa-member-page {
+    padding: 16px;
+  }
+}
+
+  </style>
+</head>
+
+
+<body>
+
+<div class="wa-app-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="wa-sidebar" id="waSidebar">
+
+    <div class="wa-sidebar-brand">
+      <img src="/assets/logo.jpg" alt="Nursing Vanguard Logo">
+      <span>The Nursing Vanguard</span>
+    </div>
+
+    <nav class="sidebar-nav">
+
+      <a href="/dashboard.html" class="nav-item">
+        <span>🏠</span>
+        <span>Dashboard</span>
+      </a>
+
+      <a href="/admin" class="sidebar-link admin-portal-link"
+         id="adminPortalLink" style="display:none;">
+        <span>🛡</span>
+        <span>Admin Portal</span>
+      </a>
+
+      <a href="/courses.html" class="nav-item">
+        <span>📚</span>
+        <span>My Courses</span>
+      </a>
+
+      <a href="/learning.html" class="nav-item">
+        <span>📝</span>
+        <span>Learning Record</span>
+      </a>
+
+      <a href="/weekly-assessment.html" class="nav-item active">
+        <span>📊</span>
+        <span>Weekly Assessment</span>
+      </a>
+
+      <a href="/leaderboard.html" class="nav-item">
+        <span>🏆</span>
+        <span>Leaderboard</span>
+      </a>
+
+      <a href="/profile.html" class="nav-item">
+        <span>👤</span>
+        <span>My Profile</span>
+      </a>
+
+      <a href="/library.html" class="nav-item">
+        <span>📖</span>
+        <span>Library</span>
+      </a>
+
+      <a href="/notes.html" class="nav-item">
+        <span>📝</span>
+        <span>My Notes</span>
+      </a>
+
+      <a href="/ai-hub.html" class="nav-item">
+        <span>🤖</span>
+        <span>AI Hub</span>
+      </a>
+
+      <a href="/announcements.html" class="nav-item">
+        <span>📢</span>
+        <span>Announcements</span>
+      </a>
+
+      <a href="/dashboard.html#contributions" class="nav-item">
+        <span>💰</span>
+        <span>Contributions</span>
+      </a>
+
+      <a href="/dashboard.html#challenges" class="nav-item">
+        <span>🏆</span>
+        <span>Challenges</span>
+      </a>
+
+      <a href="/community.html" class="nav-item">
+        <span>👥</span>
+        <span>Community</span>
+      </a>
+
+    </nav>
+
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <div class="wa-main-content">
+
+    <header class="wa-topbar">
+      <button class="wa-menu-toggle" id="waMenuToggle"
+              type="button" aria-label="Toggle navigation">
+        ☰
+      </button>
+      <strong>Student Portal</strong>
+    </header>
+
+    <main class="wa-member-page">
+
+    <div class="wa-member-header">
+      <h1>📊 My Weekly Assessments</h1>
+      <p>
+        Track your physical weekly assessment scores,
+        attendance and semester performance.
+      </p>
+    </div>
+
+    <div id="waMemberMessage">Loading your results...</div>
+
+    <div id="waMemberSummaries"></div>
+
+    <div class="wa-member-card">
+      <h2>My Score History</h2>
+
+      <div class="wa-member-table-wrapper">
+        <table class="wa-member-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Semester</th>
+              <th>Assessment</th>
+              <th>Attendance</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+
+          <tbody id="waMemberHistory">
+            <tr>
+              <td colspan="5">Loading...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+   
+</main>
+
+  </div>
+</div>
+
+<script>
+
+
+// WEEKLY ASSESSMENT SIDEBAR TOGGLE
+const waSidebar = document.getElementById("waSidebar");
+const waMenuToggle = document.getElementById("waMenuToggle");
+
+waMenuToggle.addEventListener("click", () => {
+  waSidebar.classList.toggle("wa-open");
+});
+
+// Close sidebar after selecting a page on mobile
+waSidebar.querySelectorAll("a").forEach(link => {
+  link.addEventListener("click", () => {
+    waSidebar.classList.remove("wa-open");
+  });
+});
+
+    async function loadMyWeeklyAssessmentResults() {
+      const message = document.getElementById("waMemberMessage");
+      const summaries = document.getElementById("waMemberSummaries");
+      const history = document.getElementById("waMemberHistory");
+
+      try {
+        const response = await fetch(
+          "/api/weekly-assessments/my-results"
+        );
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            throw new Error("Please log in to view your assessment results.");
+          }
+
+          throw new Error("Unable to load your results.");
+        }
+
+        const data = await response.json();
+
+        message.textContent = "";
+
+        if (!data.semesterSummaries.length) {
+          summaries.innerHTML = `
+            <div class="wa-member-card">
+              <p>No semester results are available yet.</p>
+            </div>
+          `;
+        } else {
+          summaries.innerHTML = data.semesterSummaries.map(s => `
+            <div class="wa-member-card">
+              <h2>${escapeHtml(s.semester)}</h2>
+
+              <div class="wa-member-grid">
+
+                <div class="wa-member-stat">
+                  <h3>Total Score</h3>
+                  <div class="value">${s.totalScore}</div>
+                </div>
+
+                <div class="wa-member-stat">
+                  <h3>Attendance</h3>
+                  <div class="value">${s.attended}/${s.assessmentCount}</div>
+                </div>
+
+                <div class="wa-member-stat">
+                  <h3>Performance</h3>
+                  <div class="value">${s.percentage}%</div>
+                </div>
+
+                <div class="wa-member-stat">
+                  <h3>Position</h3>
+                  <div class="value">
+                    ${s.rank ? "#" + s.rank : "N/A"}
+                  </div>
+                  <small>Among ${s.memberCount} members</small>
+                </div>
+
+              </div>
+            </div>
+          `).join("");
+        }
+
+        if (!data.assessments.length) {
+          history.innerHTML = `
+            <tr>
+              <td colspan="5">No scores recorded yet.</td>
+            </tr>
+          `;
+        } else {
+          history.innerHTML = data.assessments.map(a => `
+            <tr>
+              <td>${escapeHtml(a.date)}</td>
+              <td>${escapeHtml(a.semester)}</td>
+              <td>${escapeHtml(a.title)}</td>
+              <td>
+                <span class="wa-member-badge ${escapeHtml(a.attendance)}">
+                  ${escapeHtml(a.attendance)}
+                </span>
+              </td>
+              <td>
+                ${a.attendance === "present"
+                  ? `${a.score}/10`
+                  : "—"}
+              </td>
+            </tr>
+          `).join("");
+        }
+
+      } catch (error) {
+        message.innerHTML = `
+          <div class="wa-member-error">
+            ${escapeHtml(error.message)}
+          </div>
+        `;
+
+        history.innerHTML = `
+          <tr>
+            <td colspan="5">Unable to load results.</td>
+          </tr>
+        `;
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[char]));
+    }
+
+    loadMyWeeklyAssessmentResults();
+  </script>
+
+</body>
+</html>

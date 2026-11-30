@@ -517,6 +517,230 @@ function requireAdmin(req, res, next) {
 
 
 /* =========================================
+   SUPABASE STUDY MATERIALS STORAGE
+========================================= */
+
+const STORAGE_BUCKET =
+  process.env.SUPABASE_STORAGE_BUCKET ||
+  "nursing-study-materials";
+
+function getStorageConfig() {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !serviceKey) {
+    throw new Error(
+      "Supabase Storage configuration is missing."
+    );
+  }
+
+  return {
+    supabaseUrl: supabaseUrl.replace(/\/$/, ""),
+    serviceKey
+  };
+}
+
+const ALLOWED_MATERIAL_TYPES = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "text/plain"
+]);
+
+const MAX_MATERIAL_SIZE = 20 * 1024 * 1024;
+
+function cleanStorageFilename(filename) {
+  return String(filename || "file")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_")
+    .slice(0, 120);
+}
+
+
+async function createStorageSignedUpload(
+  storagePath
+) {
+  const {
+    supabaseUrl,
+    serviceKey
+  } = getStorageConfig();
+
+  const encodedPath = storagePath
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+
+  const response = await fetch(
+    `${supabaseUrl}/storage/v1/object/upload/sign/${encodeURIComponent(STORAGE_BUCKET)}/${encodedPath}`,
+    {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        upsert: false
+      })
+    }
+  );
+
+  const responseText =
+    await response.text();
+
+  let result;
+
+  try {
+    result = responseText
+      ? JSON.parse(responseText)
+      : {};
+  } catch {
+    console.error(
+      "Supabase upload URL response:",
+      responseText
+    );
+
+    throw new Error(
+      "Supabase returned an invalid response."
+    );
+  }
+
+  if (!response.ok) {
+    console.error(
+      "Supabase signed upload error:",
+      result
+    );
+
+    throw new Error(
+      result.message ||
+      result.error ||
+      result.error_description ||
+      "Unable to create upload URL."
+    );
+  }
+
+  // Supabase responses may use different
+  // property names for the signed upload path.
+  const signedURL =
+    result.signedURL ||
+    result.signedUrl ||
+    result.url;
+
+  const token =
+    result.token ||
+    result.signedToken ||
+    "";
+
+  if (!signedURL) {
+    console.error(
+      "Supabase response did not contain a signed URL:",
+      result
+    );
+
+    throw new Error(
+      "Supabase did not return a signed upload URL."
+    );
+  }
+
+  return {
+    signedURL,
+    token
+  };
+}
+
+async function createStorageSignedDownload(
+  storagePath
+) {
+  const {
+    supabaseUrl,
+    serviceKey
+  } = getStorageConfig();
+
+  const response = await fetch(
+    `${supabaseUrl}/storage/v1/object/sign/${encodeURIComponent(STORAGE_BUCKET)}/${storagePath.split("/").map(encodeURIComponent).join("/")}`,
+    {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        expiresIn: 300
+      })
+    }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    console.error(
+      "Supabase signed download error:",
+      result
+    );
+
+    throw new Error(
+      result.message ||
+      result.error ||
+      "Unable to create download link."
+    );
+  }
+
+  const signedPath =
+    result.signedURL ||
+    result.signedUrl;
+
+  if (!signedPath) {
+    throw new Error(
+      "Supabase did not return a signed download link."
+    );
+  }
+
+  return signedPath.startsWith("http")
+    ? signedPath
+    : `${supabaseUrl}/storage/v1${signedPath}`;
+}
+
+async function deleteStorageObject(
+  storagePath
+) {
+  const {
+    supabaseUrl,
+    serviceKey
+  } = getStorageConfig();
+
+  const response = await fetch(
+    `${supabaseUrl}/storage/v1/object/${encodeURIComponent(STORAGE_BUCKET)}/${storagePath.split("/").map(encodeURIComponent).join("/")}`,
+    {
+      method: "DELETE",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`
+      }
+    }
+  );
+
+  if (!response.ok) {
+    const result = await response.text();
+
+    console.error(
+      "Supabase Storage deletion error:",
+      result
+    );
+
+    throw new Error(
+      "Unable to delete the stored file."
+    );
+  }
+}
+
+/* =========================================
    NOTIFICATION API ROUTES
 ========================================= */
 
@@ -2442,6 +2666,615 @@ app.delete(
 );
 
 /* =========================================
+   WEEKLY ASSESSMENT - BACKEND
+========================================= */
+
+const crypto = require("crypto");
+
+function assessmentCollectionRecord(data) {
+  return {
+    id: data.id || "WA-" + crypto.randomUUID(),
+    semester: data.semester,
+    date: data.date,
+    title: data.title || "Weekly Assessment",
+    maximumScore: 10,
+    status: data.status || "scheduled",
+    scores: data.scores || [],
+    notes: data.notes || "",
+    createdAt: data.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+// ADMIN: LOAD ALL ASSESSMENTS
+app.get(
+  "/api/admin/weekly-assessments",
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1
+         ORDER BY created_at ASC`,
+        ["weekly-assessments"]
+      );
+
+      res.json(result.rows.map(row => row.data));
+    } catch (error) {
+      console.error("Load weekly assessments:", error);
+      res.status(500).json({
+        message: "Unable to load weekly assessments."
+      });
+    }
+  }
+);
+
+// ADMIN: CREATE AN ASSESSMENT
+app.post(
+  "/api/admin/weekly-assessments",
+  requireAdmin,
+  async (req, res) => {
+    const {
+      semester,
+      date,
+      title,
+      notes
+    } = req.body;
+
+    if (!semester || !date) {
+      return res.status(400).json({
+        message: "Semester and assessment date are required."
+      });
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({
+        message: "Invalid assessment date."
+      });
+    }
+
+    try {
+      const duplicate = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1`,
+        ["weekly-assessments"]
+      );
+
+      const exists = duplicate.rows.some(
+        row => row.data.date === date &&
+               row.data.semester === semester
+      );
+
+      if (exists) {
+        return res.status(409).json({
+          message: "An assessment already exists for this date and semester."
+        });
+      }
+
+      const assessment = assessmentCollectionRecord({
+        semester,
+        date,
+        title,
+        notes,
+        scores: [],
+        status: "scheduled"
+      });
+
+      await pool.query(
+        `INSERT INTO app_data
+          (collection, record_id, data, created_at, updated_at)
+         VALUES ($1, $2, $3::jsonb, NOW(), NOW())`,
+        [
+          "weekly-assessments",
+          assessment.id,
+          JSON.stringify(assessment)
+        ]
+      );
+
+      res.status(201).json({
+        message: "Assessment created successfully.",
+        assessment
+      });
+    } catch (error) {
+      console.error("Create weekly assessment:", error);
+      res.status(500).json({
+        message: "Unable to create assessment."
+      });
+    }
+  }
+);
+
+// ADMIN: UPDATE ASSESSMENT STATUS
+app.patch(
+  "/api/admin/weekly-assessments/:id/status",
+  requireAdmin,
+  async (req, res) => {
+    const { status } = req.body;
+
+    const allowedStatuses = [
+      "scheduled",
+      "completed",
+      "postponed",
+      "cancelled"
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: "Invalid assessment status."
+      });
+    }
+
+    try {
+      const result = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1 AND record_id = $2`,
+        ["weekly-assessments", req.params.id]
+      );
+
+      if (!result.rows.length) {
+        return res.status(404).json({
+          message: "Assessment not found."
+        });
+      }
+
+      const assessment = result.rows[0].data;
+
+      if (assessment.finalized) {
+        return res.status(403).json({
+          message: "This assessment has been finalized."
+        });
+      }
+
+      assessment.status = status;
+      assessment.updatedAt = new Date().toISOString();
+
+      await pool.query(
+        `UPDATE app_data
+         SET data = $3::jsonb, updated_at = NOW()
+         WHERE collection = $1 AND record_id = $2`,
+        [
+          "weekly-assessments",
+          assessment.id,
+          JSON.stringify(assessment)
+        ]
+      );
+
+      res.json({
+        message: "Assessment status updated.",
+        assessment
+      });
+    } catch (error) {
+      console.error("Update assessment status:", error);
+      res.status(500).json({
+        message: "Unable to update assessment status."
+      });
+    }
+  }
+);
+
+// ADMIN: RECORD SCORES FOR AN ASSESSMENT
+app.put(
+  "/api/admin/weekly-assessments/:id/scores",
+  requireAdmin,
+  async (req, res) => {
+    const { scores } = req.body;
+
+    if (!Array.isArray(scores)) {
+      return res.status(400).json({
+        message: "Scores must be submitted as an array."
+      });
+    }
+
+    const submittedMemberIds = new Set();
+
+    for (const entry of scores) {
+      if (!entry.memberId) {
+        return res.status(400).json({
+          message: "Every score entry must have a member ID."
+        });
+      }
+
+      if (submittedMemberIds.has(entry.memberId)) {
+        return res.status(400).json({
+          message: "Duplicate member score entry detected."
+        });
+      }
+
+      submittedMemberIds.add(entry.memberId);
+
+if (!["present", "absent", "ineligible"].includes(entry.attendance)) {
+        return res.status(400).json({
+          message: "Invalid attendance status."
+        });
+      }
+
+      if (
+        entry.attendance === "present" &&
+        (
+          typeof entry.score !== "number" ||
+          !Number.isFinite(entry.score) ||
+          entry.score < 0 ||
+          entry.score > 10
+        )
+      ) {
+        return res.status(400).json({
+          message: "Present members must have a score between 0 and 10."
+        });
+      }
+    }
+
+    const client = await pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const result = await client.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1 AND record_id = $2
+         FOR UPDATE`,
+        [
+          "weekly-assessments",
+          req.params.id
+        ]
+      );
+
+      if (!result.rows.length) {
+        await client.query("ROLLBACK");
+
+        return res.status(404).json({
+          message: "Assessment not found."
+        });
+      }
+
+      const assessment = result.rows[0].data;
+
+      if (
+        assessment.status === "postponed" ||
+        assessment.status === "cancelled"
+      ) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          message: "Scores cannot be entered for a postponed or cancelled assessment."
+        });
+      }
+
+      if (assessment.finalized) {
+        await client.query("ROLLBACK");
+
+        return res.status(403).json({
+          message: "This assessment has been finalized."
+        });
+      }
+
+   const usersResult = await client.query(
+  `SELECT record_id, data
+   FROM app_data
+   WHERE collection = $1`,
+  ["users"]
+);
+
+const validMemberIds = new Set();
+
+usersResult.rows.forEach(row => {
+  const user = row.data || {};
+
+  // Accept registered users from the member collection,
+  // including members who also have admin privileges.
+  if (row.record_id) {
+    validMemberIds.add(row.record_id);
+  }
+
+  if (user.id) {
+    validMemberIds.add(user.id);
+  }
+
+  if (user.memberId) {
+    validMemberIds.add(user.memberId);
+  }
+});
+
+const invalidMembers = scores.filter(
+  entry => !validMemberIds.has(entry.memberId)
+);
+
+if (invalidMembers.length) {
+  await client.query("ROLLBACK");
+
+  console.error(
+    "Invalid assessment member IDs:",
+    invalidMembers.map(entry => entry.memberId)
+  );
+
+  return res.status(400).json({
+    message: "One or more submitted member IDs are invalid."
+  });
+
+  console.error(
+    "Invalid assessment member IDs:",
+    invalidMembers.map(entry => entry.memberId)
+  );
+
+  return res.status(400).json({
+    message: "One or more submitted member IDs are invalid."
+  });
+}
+
+      assessment.scores = scores.map(entry => ({
+        memberId: entry.memberId,
+        attendance: entry.attendance,
+        score: entry.attendance === "present"
+          ? entry.score
+          : null,
+        remarks: entry.remarks || ""
+      }));
+
+      assessment.status = "completed";
+      assessment.updatedAt = new Date().toISOString();
+
+      await client.query(
+        `UPDATE app_data
+         SET data = $3::jsonb, updated_at = NOW()
+         WHERE collection = $1 AND record_id = $2`,
+        [
+          "weekly-assessments",
+          assessment.id,
+          JSON.stringify(assessment)
+        ]
+      );
+
+      await client.query("COMMIT");
+
+      res.json({
+        message: "Scores saved successfully.",
+        assessment
+      });
+    } catch (error) {
+      await client.query("ROLLBACK");
+
+      console.error("Record assessment scores:", error);
+
+      res.status(500).json({
+        message: "Unable to save assessment scores."
+      });
+    } finally {
+      client.release();
+    }
+  }
+);
+
+// ADMIN: LOAD SEMESTER LEADERBOARD
+app.get(
+  "/api/admin/weekly-assessments/leaderboard/:semester",
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const [usersResult, assessmentsResult] = await Promise.all([
+        pool.query(
+          `SELECT data
+           FROM app_data
+           WHERE collection = $1`,
+          ["users"]
+        ),
+        pool.query(
+          `SELECT data
+           FROM app_data
+           WHERE collection = $1`,
+          ["weekly-assessments"]
+        )
+      ]);
+
+      const members = usersResult.rows
+        .map(row => row.data)
+        .filter(user =>
+          !((user.roles || []).includes("admin")) &&
+          !((user.roles || []).includes("super_admin"))
+        );
+
+      const assessments = assessmentsResult.rows
+        .map(row => row.data)
+        .filter(a =>
+          a.semester === req.params.semester &&
+          a.status === "completed"
+        );
+
+      const leaderboard = members.map(member => {
+        let total = 0;
+        let attended = 0;
+        let recorded = 0;
+
+        assessments.forEach(assessment => {
+          const entry = (assessment.scores || []).find(
+            score => score.memberId === member.id
+          );
+
+          if (!entry) return;
+
+          recorded++;
+
+          if (entry.attendance === "present") {
+            attended++;
+            total += Number(entry.score || 0);
+          }
+        });
+
+        return {
+          memberId: member.id,
+          memberName: member.name || member.fullName || "",
+          totalScore: total,
+          assessmentsRecorded: recorded,
+          attended,
+          eligibleAssessments: assessments.length
+        };
+      });
+
+      leaderboard.sort((a, b) =>
+        b.totalScore - a.totalScore ||
+        b.attended - a.attended ||
+        a.memberName.localeCompare(b.memberName)
+      );
+
+      leaderboard.forEach((member, index) => {
+        member.rank = index + 1;
+      });
+
+      res.json({
+        semester: req.params.semester,
+        assessmentCount: assessments.length,
+        leaderboard
+      });
+    } catch (error) {
+      console.error("Weekly assessment leaderboard:", error);
+      res.status(500).json({
+        message: "Unable to load leaderboard."
+      });
+    }
+  }
+);
+
+// MEMBER: PERSONAL WEEKLY ASSESSMENT RESULTS
+app.get(
+  "/api/weekly-assessments/my-results",
+  requireLogin,
+  async (req, res) => {
+    try {
+      const memberId = req.session.user.id;
+
+      const [assessmentsResult, usersResult] = await Promise.all([
+        pool.query(
+          `SELECT data
+           FROM app_data
+           WHERE collection = $1`,
+          ["weekly-assessments"]
+        ),
+        pool.query(
+          `SELECT data
+           FROM app_data
+           WHERE collection = $1`,
+          ["users"]
+        )
+      ]);
+
+      const assessments = assessmentsResult.rows
+        .map(row => row.data);
+
+      const myAssessments = assessments
+        .filter(assessment =>
+          assessment.status === "completed"
+        )
+        .map(assessment => {
+          const entry = (assessment.scores || []).find(
+            score => score.memberId === memberId
+          );
+
+          if (!entry) return null;
+
+          return {
+            id: assessment.id,
+            date: assessment.date,
+            semester: assessment.semester,
+            title: assessment.title,
+            attendance: entry.attendance,
+            score: entry.attendance === "present"
+              ? entry.score
+              : null,
+            maximumScore: 10
+          };
+        })
+        .filter(Boolean);
+
+      const semesters = [
+        ...new Set(myAssessments.map(a => a.semester))
+      ];
+
+      const users = usersResult.rows.map(row => row.data);
+      const memberCount = users.filter(user =>
+        !((user.roles || []).includes("admin")) &&
+        !((user.roles || []).includes("super_admin"))
+      ).length;
+
+      const semesterSummaries = semesters.map(semester => {
+        const completedAssessments = assessments.filter(
+          assessment =>
+            assessment.semester === semester &&
+            assessment.status === "completed"
+        );
+
+        const totalScore = myAssessments
+          .filter(a => a.semester === semester && a.attendance === "present")
+          .reduce((sum, a) => sum + Number(a.score || 0), 0);
+
+        const attended = myAssessments.filter(
+          a => a.semester === semester &&
+               a.attendance === "present"
+        ).length;
+
+const eligibleAssessments = completedAssessments.filter(assessment => {
+  const entry = (assessment.scores || []).find(
+    score => score.memberId === memberId
+  );
+
+  return entry && entry.attendance !== "ineligible";
+});
+
+const completedCount = eligibleAssessments.length;
+
+        const membersTotals = users.map(user => {
+          let sum = 0;
+
+          completedAssessments.forEach(assessment => {
+            const entry = (assessment.scores || []).find(
+              score => score.memberId === user.id
+            );
+
+            if (entry && entry.attendance === "present") {
+              sum += Number(entry.score || 0);
+            }
+          });
+
+          return {
+            memberId: user.id,
+            total: sum
+          };
+        });
+
+        const rank = membersTotals
+          .sort((a, b) => b.total - a.total)
+          .findIndex(member => member.memberId === memberId) + 1;
+
+        return {
+          semester,
+          totalScore,
+          attended,
+          assessmentCount: completedCount,
+          percentage: completedCount
+            ? Math.round((totalScore / (completedCount * 10)) * 100)
+            : 0,
+          rank: rank || null,
+          memberCount
+        };
+      });
+
+      res.json({
+        assessments: myAssessments.sort(
+          (a, b) => b.date.localeCompare(a.date)
+        ),
+        semesterSummaries
+      });
+    } catch (error) {
+      console.error("Personal weekly assessment results:", error);
+      res.status(500).json({
+        message: "Unable to load your assessment results."
+      });
+    }
+  }
+);
+
+/* =========================================
    ADMIN - MEMBERS
 ========================================= */
 
@@ -2778,6 +3611,581 @@ app.delete(
 
 
 /* =========================================
+   ADMIN: CREATE STUDY MATERIAL UPLOAD URL
+========================================= */
+
+app.post(
+  "/api/admin/course-material-upload-url",
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const {
+        filename,
+        contentType,
+        fileSize,
+        courseId
+      } = req.body;
+
+      if (
+        !filename ||
+        !contentType ||
+        !courseId
+      ) {
+        return res.status(400).json({
+          message:
+            "Filename, content type and course are required."
+        });
+      }
+
+      const size = Number(fileSize);
+
+      if (
+        !Number.isFinite(size) ||
+        size <= 0 ||
+        size > MAX_MATERIAL_SIZE
+      ) {
+        return res.status(400).json({
+          message:
+            "Files must be between 1 byte and 20 MB."
+        });
+      }
+
+      if (
+        !ALLOWED_MATERIAL_TYPES.has(
+          contentType
+        )
+      ) {
+        return res.status(400).json({
+          message:
+            "This file type is not supported."
+        });
+      }
+
+      const courseResult = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1
+           AND record_id = $2
+         LIMIT 1`,
+        ["courses", courseId]
+      );
+
+      if (!courseResult.rows.length) {
+        return res.status(404).json({
+          message: "Course not found."
+        });
+      }
+
+      const safeFilename =
+        cleanStorageFilename(filename);
+
+      const storagePath =
+        `${courseId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${safeFilename}`;
+
+    
+const signedResult =
+  await createStorageSignedUpload(
+    storagePath
+  );
+
+const rawSignedURL =
+  signedResult.signedURL;
+
+let uploadURL;
+
+if (
+  rawSignedURL.startsWith("http://") ||
+  rawSignedURL.startsWith("https://")
+) {
+  uploadURL = rawSignedURL;
+} else if (
+  rawSignedURL.startsWith("/storage/v1/")
+) {
+  uploadURL =
+    getStorageConfig().supabaseUrl +
+    rawSignedURL;
+} else if (
+  rawSignedURL.startsWith("/")
+) {
+  uploadURL =
+    getStorageConfig().supabaseUrl +
+    "/storage/v1" +
+    rawSignedURL;
+} else {
+  uploadURL =
+    getStorageConfig().supabaseUrl +
+    "/storage/v1/" +
+    rawSignedURL;
+}
+
+res.json({
+  signedURL: uploadURL,
+  token: signedResult.token || "",
+  objectPath: storagePath,
+  bucket: STORAGE_BUCKET
+});
+
+    } catch (error) {
+      console.error(
+        "Create material upload URL error:",
+        error
+      );
+
+      res.status(500).json({
+        message:
+          error.message ||
+          "Unable to prepare file upload."
+      });
+    }
+  }
+);
+
+
+/* =========================================
+   ADMIN: SAVE UPLOADED MATERIAL METADATA
+========================================= */
+
+app.post(
+  "/api/admin/courses/:id/uploaded-content",
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const courseId = req.params.id;
+
+      const {
+        title,
+        description,
+        storagePath,
+        originalFilename,
+        contentType,
+        fileSize
+      } = req.body;
+
+      if (
+        !title ||
+        !title.trim() ||
+        !storagePath ||
+        !originalFilename ||
+        !contentType
+      ) {
+        return res.status(400).json({
+          message:
+            "Required uploaded material details are missing."
+        });
+      }
+
+      if (
+        !ALLOWED_MATERIAL_TYPES.has(
+          contentType
+        )
+      ) {
+        return res.status(400).json({
+          message:
+            "This file type is not supported."
+        });
+      }
+
+      const size = Number(fileSize);
+
+      if (
+        !Number.isFinite(size) ||
+        size <= 0 ||
+        size > MAX_MATERIAL_SIZE
+      ) {
+        return res.status(400).json({
+          message:
+            "Invalid file size."
+        });
+      }
+
+      // Verify course exists
+      const courseResult = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1
+           AND record_id = $2
+         LIMIT 1`,
+        ["courses", courseId]
+      );
+
+      if (!courseResult.rows.length) {
+        return res.status(404).json({
+          message: "Course not found."
+        });
+      }
+
+      // Ensure the file path belongs to this course.
+      if (
+        !storagePath.startsWith(
+          `${courseId}/`
+        )
+      ) {
+        return res.status(400).json({
+          message:
+            "Invalid storage path."
+        });
+      }
+
+      const materialId =
+        "material-" +
+        Date.now() +
+        "-" +
+        Math.random().toString(36).slice(2, 8);
+
+      const material = {
+        id: materialId,
+        courseId,
+        type: "material",
+        title: title.trim(),
+        description:
+          description
+            ? description.trim()
+            : "",
+        body: "",
+        url: "",
+        storagePath,
+        originalFilename,
+        contentType,
+        fileSize: size,
+        isUploadedFile: true,
+        createdAt:
+          new Date().toISOString()
+      };
+
+      await pool.query(
+        `INSERT INTO app_data
+          (collection, record_id, data, created_at, updated_at)
+         VALUES ($1, $2, $3::jsonb, NOW(), NOW())`,
+        [
+          "course-content",
+          materialId,
+          JSON.stringify(material)
+        ]
+      );
+
+      res.status(201).json({
+        message:
+          "Uploaded study material saved successfully.",
+        material
+      });
+
+    } catch (error) {
+      console.error(
+        "Save uploaded material error:",
+        error
+      );
+
+      res.status(500).json({
+        message:
+          "Unable to save uploaded material."
+      });
+    }
+  }
+);
+
+/* =========================================
+   ADMIN COURSE STUDY MATERIALS
+========================================= */
+
+// ADMIN: GET COURSE MATERIALS
+app.get(
+  "/api/admin/courses/:id/content",
+  requireAdmin,
+  async (req, res) => {
+
+    try {
+
+      const courseId = req.params.id;
+
+      const result = await pool.query(
+        `SELECT record_id, data
+         FROM app_data
+         WHERE collection = $1
+           AND data->>'courseId' = $2
+         ORDER BY created_at DESC`,
+        ["course-content", courseId]
+      );
+
+      res.json({
+        content: result.rows.map(row => ({
+          id: row.record_id,
+          ...row.data
+        }))
+      });
+
+    } catch (error) {
+
+      console.error(
+        "Admin course materials error:",
+        error
+      );
+
+      res.status(500).json({
+        message: "Unable to load course materials."
+      });
+
+    }
+
+  }
+);
+
+
+// ADMIN: CREATE COURSE MATERIAL
+app.post(
+  "/api/admin/courses/:id/content",
+  requireAdmin,
+  async (req, res) => {
+
+    try {
+
+      const courseId = req.params.id;
+
+      const {
+        title,
+        description,
+        body,
+        url
+      } = req.body;
+
+      if (!title || !title.trim()) {
+
+        return res.status(400).json({
+          message: "Material title is required."
+        });
+
+      }
+
+      // Confirm course exists
+      const courseResult = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1
+           AND record_id = $2
+         LIMIT 1`,
+        ["courses", courseId]
+      );
+
+      if (!courseResult.rows.length) {
+
+        return res.status(404).json({
+          message: "Course not found."
+        });
+
+      }
+
+      const materialId =
+        "material-" +
+        Date.now() +
+        "-" +
+        Math.random().toString(36).slice(2, 8);
+
+      const material = {
+        id: materialId,
+        courseId,
+        type: "material",
+        title: title.trim(),
+        description: description
+          ? description.trim()
+          : "",
+        body: body
+          ? body.trim()
+          : "",
+        url: url
+          ? url.trim()
+          : "",
+        createdAt: new Date().toISOString()
+      };
+
+      await pool.query(
+        `INSERT INTO app_data
+          (collection, record_id, data, created_at, updated_at)
+         VALUES ($1, $2, $3::jsonb, NOW(), NOW())`,
+        [
+          "course-content",
+          materialId,
+          JSON.stringify(material)
+        ]
+      );
+
+      res.status(201).json({
+        message: "Study material added successfully.",
+        material
+      });
+
+    } catch (error) {
+
+      console.error(
+        "Create course material error:",
+        error
+      );
+
+      res.status(500).json({
+        message: "Unable to save study material."
+      });
+
+    }
+
+  }
+);
+
+
+/* =========================================
+   MEMBER: DOWNLOAD STUDY MATERIAL
+========================================= */
+
+app.get(
+  "/api/course-materials/:materialId/download",
+  requireLogin,
+  async (req, res) => {
+    try {
+      const materialId =
+        req.params.materialId;
+
+      const result = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1
+           AND record_id = $2
+         LIMIT 1`,
+        [
+          "course-content",
+          materialId
+        ]
+      );
+
+      if (!result.rows.length) {
+        return res.status(404).json({
+          message:
+            "Study material not found."
+        });
+      }
+
+      const material =
+        result.rows[0].data;
+
+      if (
+        !material.storagePath ||
+        !material.isUploadedFile
+      ) {
+        return res.status(400).json({
+          message:
+            "This material is not an uploaded file."
+        });
+      }
+
+      const signedURL =
+        await createStorageSignedDownload(
+          material.storagePath
+        );
+
+      res.json({
+        downloadURL: signedURL,
+        filename:
+          material.originalFilename ||
+          material.title
+      });
+
+    } catch (error) {
+      console.error(
+        "Member download error:",
+        error
+      );
+
+      res.status(500).json({
+        message:
+          "Unable to generate download link."
+      });
+    }
+  }
+);
+
+// ADMIN: DELETE COURSE MATERIAL
+app.delete(
+  "/api/admin/courses/:courseId/content/:materialId",
+  requireAdmin,
+  async (req, res) => {
+
+    try {
+
+      const {
+        courseId,
+        materialId
+      } = req.params;
+
+     
+const materialCheck = await pool.query(
+  `SELECT data
+   FROM app_data
+   WHERE collection = $1
+     AND record_id = $2
+     AND data->>'courseId' = $3
+   LIMIT 1`,
+  [
+    "course-content",
+    materialId,
+    courseId
+  ]
+);
+
+if (!materialCheck.rows.length) {
+  return res.status(404).json({
+    message:
+      "Study material not found."
+  });
+}
+
+const material =
+  materialCheck.rows[0].data;
+
+// Delete stored file first, if applicable.
+if (material.storagePath) {
+  await deleteStorageObject(
+    material.storagePath
+  );
+}
+
+const result = await pool.query(
+  `DELETE FROM app_data
+   WHERE collection = $1
+     AND record_id = $2
+     AND data->>'courseId' = $3
+   RETURNING record_id`,
+  [
+    "course-content",
+    materialId,
+    courseId
+  ]
+);
+
+      if (!result.rowCount) {
+
+        return res.status(404).json({
+          message: "Study material not found."
+        });
+
+      }
+
+      res.json({
+        message: "Study material deleted successfully."
+      });
+
+    } catch (error) {
+
+      console.error(
+        "Delete course material error:",
+        error
+      );
+
+      res.status(500).json({
+        message: "Unable to delete study material."
+      });
+
+    }
+
+  }
+);
+
+/* =========================================
    COURSES
 ========================================= */
 
@@ -3094,6 +4502,78 @@ app.put(
   }
 );
 
+
+/* =========================================
+   COURSE CONTENT API — POSTGRESQL
+========================================= */
+
+// GET COURSE CONTENT FOR MEMBERS
+app.get(
+  "/api/courses/:id/content",
+  requireLogin,
+  async (req, res) => {
+
+    try {
+
+      const courseId = req.params.id;
+
+      // Confirm that the course exists
+      const courseResult = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1
+           AND record_id = $2
+         LIMIT 1`,
+        ["courses", courseId]
+      );
+
+      if (!courseResult.rows.length) {
+
+        return res.status(404).json({
+          message: "Course not found."
+        });
+
+      }
+
+      const course = courseResult.rows[0].data;
+
+      if ((course.status || "active") !== "active") {
+
+        return res.status(404).json({
+          message: "Course not found."
+        });
+
+      }
+
+      // Fetch content belonging to this course
+      const result = await pool.query(
+        `SELECT data
+         FROM app_data
+         WHERE collection = $1
+           AND data->>'courseId' = $2
+         ORDER BY created_at DESC`,
+        ["course-content", courseId]
+      );
+
+      res.json({
+        content: result.rows.map(row => row.data)
+      });
+
+    } catch (error) {
+
+      console.error(
+        "Get course content error:",
+        error
+      );
+
+      res.status(500).json({
+        message: "Unable to load course content."
+      });
+
+    }
+
+  }
+);
 
 /* =========================================
    MEMBER NOTES API — POSTGRESQL
@@ -3602,6 +5082,8 @@ app.post(
 
 
 // ADMIN: RECORD A VERIFIED PAYMENT
+
+// ADMIN: RECORD ONE PAYMENT FOR MULTIPLE MONTHS
 app.post(
   "/api/admin/contributions/record-payment",
   requireAdmin,
@@ -3609,19 +5091,44 @@ app.post(
     const {
       memberId,
       period,
+      periods,
       paymentDate,
       paymentReference,
       remarks
     } = req.body;
 
+    // Support both the old single-month request
+    // and the new multiple-month request.
+    const selectedPeriods = [
+      ...new Set(
+        Array.isArray(periods)
+          ? periods
+          : period
+            ? [period]
+            : []
+      )
+    ].sort();
+
     if (
       !memberId ||
-      !isValidContributionPeriod(period) ||
+      selectedPeriods.length === 0 ||
       !paymentDate
     ) {
       return res.status(400).json({
         message:
-          "Member, valid contribution period and payment date are required."
+          "Member, at least one contribution month and payment date are required."
+      });
+    }
+
+    if (
+      selectedPeriods.some(item =>
+        !isValidContributionPeriod(item) ||
+        item < "2026-10"
+      )
+    ) {
+      return res.status(400).json({
+        message:
+          "Contribution months cannot be earlier than October 2026. Select valid months."
       });
     }
 
@@ -3652,100 +5159,166 @@ app.post(
 
       if (!member || !member.roles?.includes("member")) {
         await client.query("ROLLBACK");
+
         return res.status(404).json({
           message: "Member not found."
         });
       }
 
-      const settings = await getContributionSettings(client);
+      const settings =
+        await getContributionSettings(client);
 
-      const existingResult = await client.query(
-        `SELECT record_id, data
-         FROM app_data
-         WHERE collection = $1
-           AND data->>'memberId' = $2
-           AND data->>'period' = $3
-         LIMIT 1
-         FOR UPDATE`,
-        ["contributions", memberId, period]
-      );
+      const monthlyAmount =
+        Number(settings.monthlyAmount) || 0;
 
-      let record = existingResult.rows[0]?.data;
-      let recordId = existingResult.rows[0]?.record_id;
-
-      if (!record) {
-        record = createContributionRecord(member, period, settings);
-        recordId = record.id;
-      }
-
-      if (record.status === "paid") {
+      if (monthlyAmount <= 0) {
         await client.query("ROLLBACK");
-        return res.status(409).json({
-          message: "This contribution has already been recorded as paid."
+
+        return res.status(400).json({
+          message: "The monthly contribution amount is not configured."
         });
       }
 
-      if (record.status === "waived") {
-        await client.query("ROLLBACK");
-        return res.status(409).json({
-          message: "This contribution has been waived."
-        });
+      const savedRecords = [];
+
+      for (const selectedPeriod of selectedPeriods) {
+
+        // Prevent simultaneous duplicate payment recording
+        // for the same member and month.
+        await client.query(
+          "SELECT pg_advisory_xact_lock(hashtext($1))",
+          [`contribution-payment-${memberId}-${selectedPeriod}`]
+        );
+
+        const existingResult = await client.query(
+          `SELECT record_id, data
+           FROM app_data
+           WHERE collection = $1
+             AND data->>'memberId' = $2
+             AND data->>'period' = $3
+           LIMIT 1
+           FOR UPDATE`,
+          [
+            "contributions",
+            memberId,
+            selectedPeriod
+          ]
+        );
+
+        let record =
+          existingResult.rows[0]?.data;
+
+        const recordId =
+          existingResult.rows[0]?.record_id ||
+          `CON-${require("crypto").randomUUID()}`;
+
+        if (!record) {
+          record = createContributionRecord(
+            member,
+            selectedPeriod,
+            settings
+          );
+
+          record.id = recordId;
+        }
+
+        if (record.status === "paid") {
+          throw new Error(
+            `${selectedPeriod} has already been recorded as paid. No changes were made.`
+          );
+        }
+
+        if (record.status === "waived") {
+          throw new Error(
+            `${selectedPeriod} has been waived and cannot be recorded as paid. No changes were made.`
+          );
+        }
+
+        const previousValue =
+          getContributionStatus(record);
+
+        record.status = "paid";
+        record.paidAmount = monthlyAmount;
+        record.expectedAmount =
+          Number(record.expectedAmount ?? monthlyAmount);
+
+        record.paymentDate = paymentDate;
+
+        record.paymentReference =
+          typeof paymentReference === "string"
+            ? paymentReference.trim()
+            : "";
+
+        record.remarks =
+          typeof remarks === "string"
+            ? remarks.trim()
+            : "";
+
+        record.recordedBy =
+          req.session.user.id;
+
+        record.updatedAt =
+          new Date().toISOString();
+
+        await client.query(
+          `INSERT INTO app_data
+            (collection, record_id, data, created_at, updated_at)
+           VALUES ($1, $2, $3::jsonb, NOW(), NOW())
+           ON CONFLICT (collection, record_id)
+           DO UPDATE SET
+             data = EXCLUDED.data,
+             updated_at = NOW()`,
+          [
+            "contributions",
+            recordId,
+            JSON.stringify(record)
+          ]
+        );
+
+        await addContributionAudit({
+          contributionId: record.id,
+          action: "payment_recorded",
+          performedBy: req.session.user.id,
+          previousValue,
+          newValue: "paid",
+          reason: `Payment recorded for ${selectedPeriod}`
+        }, client);
+
+        savedRecords.push(record);
       }
-
-      const previousValue = getContributionStatus(record);
-
-      record.status = "paid";
-      record.paidAmount = Number(settings.monthlyAmount) || 0;
-      record.expectedAmount =
-        Number(record.expectedAmount ?? settings.monthlyAmount) || 0;
-      record.paymentDate = paymentDate;
-      record.paymentReference =
-        typeof paymentReference === "string"
-          ? paymentReference.trim()
-          : "";
-      record.remarks =
-        typeof remarks === "string"
-          ? remarks.trim()
-          : "";
-      record.recordedBy = req.session.user.id;
-      record.updatedAt = new Date().toISOString();
-
-      await client.query(
-        `INSERT INTO app_data
-          (collection, record_id, data, created_at, updated_at)
-         VALUES ($1, $2, $3::jsonb, NOW(), NOW())
-         ON CONFLICT (collection, record_id)
-         DO UPDATE SET
-           data = EXCLUDED.data,
-           updated_at = NOW()`,
-        [
-          "contributions",
-          recordId,
-          JSON.stringify(record)
-        ]
-      );
-
-      await addContributionAudit({
-        contributionId: record.id,
-        action: "payment_recorded",
-        performedBy: req.session.user.id,
-        previousValue,
-        newValue: "paid"
-      }, client);
 
       await client.query("COMMIT");
 
+      const totalAmount =
+        savedRecords.length * monthlyAmount;
+
       res.status(201).json({
-        message: "Verified payment recorded successfully.",
-        contribution: record
+        message:
+          `${savedRecords.length} monthly contribution record(s) recorded successfully.`,
+        memberId,
+        monthsRecorded: selectedPeriods,
+        recordsCreated: savedRecords.length,
+        monthlyAmount,
+        totalAmount,
+        contributions: savedRecords
       });
 
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
-      console.error("Record payment error:", error);
 
-      res.status(500).json({
-        message: "Unable to record payment."
+      console.error(
+        "Record payment error:",
+        error
+      );
+
+      const isConflict =
+        error.message.includes("already been recorded") ||
+        error.message.includes("has been waived");
+
+      res.status(isConflict ? 409 : 500).json({
+        message: isConflict
+          ? error.message
+          : "Unable to record payment."
       });
 
     } finally {
@@ -3753,7 +5326,6 @@ app.post(
     }
   }
 );
-
 
 // ADMIN: WAIVE A CONTRIBUTION
 app.patch(

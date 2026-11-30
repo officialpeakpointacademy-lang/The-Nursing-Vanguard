@@ -28,96 +28,190 @@
   </button>
 </div>
 
-      <nav class="sidebar-nav">
+    
+<nav class="sidebar-nav">
 
-        <a href="#" class="nav-item active" id="dashboardNavLink">
-  <span>🏠</span>
-  <span>Dashboard</span>
-</a>
+  <!-- DASHBOARD -->
+  <a href="#" class="nav-item active" id="dashboardNavLink">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="8" height="8" rx="1.5"/>
+        <rect x="13" y="3" width="8" height="5" rx="1.5"/>
+        <rect x="13" y="10" width="8" height="11" rx="1.5"/>
+        <rect x="3" y="13" width="8" height="8" rx="1.5"/>
+      </svg>
+    </span>
+    <span>Dashboard</span>
+  </a>
 
-        <a
-  href="/admin"
-  class="sidebar-link admin-portal-link"
-  id="adminPortalLink"
-  style="display: none;"
->
-  <span>🛡</span>
-  <span>Admin Portal</span>
-</a>
+  <!-- ADMIN PORTAL -->
+  <a href="/admin" class="sidebar-link admin-portal-link"
+     id="adminPortalLink" style="display: none;">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3Z"/>
+        <path d="m9 12 2 2 4-4"/>
+      </svg>
+    </span>
+    <span>Admin Portal</span>
+  </a>
 
-      <a href="/courses.html" class="nav-item">
-  <span>📚</span>
-  <span>My Courses</span>
-</a>
+  <!-- COURSES -->
+  <a href="/courses.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>
+        <path d="M8 7h8M8 11h7"/>
+      </svg>
+    </span>
+    <span>My Courses</span>
+  </a>
 
-       <a href="/learning.html" class="nav-item">
-  <span>📝</span>
-  <span>Learning Record</span>
-</a>
+  <!-- LEARNING RECORD -->
+  <a href="/learning.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 4h11v17H5V4h3Z"/>
+        <path d="M9 2h6v4H9z"/>
+        <path d="M9 11h6M9 15h6M9 18h3"/>
+      </svg>
+    </span>
+    <span>Learning Record</span>
+  </a>
 
-<a href="/leaderboard.html" class="nav-item">
-  <span>🏆</span>
-  <span>Leaderboard</span>
-</a>
+  <!-- LEADERBOARD -->
+  <a href="/leaderboard.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 21h8M12 17v4"/>
+        <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/>
+        <path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>
+      </svg>
+    </span>
+    <span>Leaderboard</span>
+  </a>
 
-<a href="/profile.html" class="nav-item">
-  <span>👤</span>
-  <span>My Profile</span>
-</a>
+  <!-- PROFILE -->
+  <a href="/profile.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/>
+        <path d="M4 21a8 8 0 0 1 16 0"/>
+      </svg>
+    </span>
+    <span>My Profile</span>
+  </a>
 
-        <a href="/library.html" class="nav-item">
-          <span>📖</span>
-          <span>Library</span>
-        </a>
+  <!-- LIBRARY -->
+  <a href="/library.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/>
+        <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/>
+        <path d="M8 7h8M8 11h6"/>
+      </svg>
+    </span>
+    <span>Library</span>
+  </a>
 
-        <a href="/notes.html" class="nav-item">
-  <span>📝</span>
-  <span>My Notes</span>
-</a>
+  <!-- NOTES -->
+  <a href="/notes.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+        <path d="M14 2v6h6M8 13h8M8 17h8"/>
+      </svg>
+    </span>
+    <span>My Notes</span>
+  </a>
 
-       <a href="/ai-hub.html" class="nav-item">
-  <span>🤖</span>
-  <span>AI Hub</span>
-</a>
+  <!-- AI HUB -->
+  <a href="/ai-hub.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="7" width="18" height="13" rx="3"/>
+        <path d="M12 3v4M8 12h.01M16 12h.01M9 16h6"/>
+        <path d="m5 3 2 2M19 3l-2 2"/>
+      </svg>
+    </span>
+    <span>AI Hub</span>
+  </a>
 
-        <a href="/announcements.html" class="nav-item">
-          <span>📢</span>
-          <span>Announcements</span>
-        </a>
+  <!-- ANNOUNCEMENTS -->
+  <a href="/announcements.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 11v2a2 2 0 0 0 2 2h2l10 5V4L7 9H5a2 2 0 0 0-2 2Z"/>
+        <path d="m7 15 2 6h4l-2-5"/>
+        <path d="M21 9a5 5 0 0 1 0 6"/>
+      </svg>
+    </span>
+    <span>Announcements</span>
+  </a>
 
-        <a href="#contributions" class="nav-item" id="contributionsNavLink">
-  <span>💰</span>
-  <span>Contributions</span>
-</a>
+  <!-- CONTRIBUTIONS -->
+  <a href="#contributions" class="nav-item" id="contributionsNavLink">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <path d="M3 10h18M7 15h3"/>
+        <circle cx="16" cy="14" r="2"/>
+      </svg>
+    </span>
+    <span>Contributions</span>
+  </a>
 
-       <a
-  href="#challenges"
-  class="nav-item"
-  id="memberChallengesNavLink"
->
-  <span>🏆</span>
-  <span>Challenges</span>
-</a>
+  <!-- CHALLENGES -->
+  <a href="#challenges" class="nav-item" id="memberChallengesNavLink">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m12 3 2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5L12 3Z"/>
+        <path d="m19 15 1.2 2.3L22 18l-1.8.7L19 21l-1.2-2.3L16 18l1.8-.7L19 15Z"/>
+      </svg>
+    </span>
+    <span>Challenges</span>
+  </a>
 
-      <a href="/community.html" class="nav-item" id="communityNavLink">
-  <span>👥</span>
-  <span>Community</span>
-</a>
+  <!-- COMMUNITY -->
+  <a href="/community.html" class="nav-item" id="communityNavLink">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+      </svg>
+    </span>
+    <span>Community</span>
+  </a>
 
-      </nav>
+</nav>
 
-      <div class="sidebar-bottom">
-        <a href="#" class="nav-item">
-          <span>👤</span>
-          <span>My Profile</span>
-        </a>
+      
+<div class="sidebar-bottom">
 
-        <button id="logoutBtn" class="logout-btn">
-          <span>🚪</span>
-          <span>Logout</span>
-        </button>
-      </div>
+  <a href="/profile.html" class="nav-item">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/>
+        <path d="M4 21a8 8 0 0 1 16 0"/>
+      </svg>
+    </span>
+    <span>My Profile</span>
+  </a>
 
+  <button id="logoutBtn" class="logout-btn">
+    <span class="nav-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 17l5-5-5-5"/>
+        <path d="M15 12H3"/>
+        <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>
+      </svg>
+    </span>
+    <span>Logout</span>
+  </button>
+
+</div>
     </aside>
 
     <!-- MAIN -->

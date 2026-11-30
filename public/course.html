@@ -288,32 +288,30 @@
 
 </article>
 
-            <!-- MATERIALS -->
+          
+<!-- STUDY MATERIALS -->
+<article class="course-section-card">
 
-            <article class="course-section-card">
+  <div class="course-section-card-icon">
+    📖
+  </div>
 
-              <div class="course-section-card-icon">
-                📖
-              </div>
+  <h4>Study Materials</h4>
 
-              <h4>
-                Study Materials
-              </h4>
+  <p>
+    Access lecture notes, PDFs, slides and other
+    resources provided for this course.
+  </p>
 
-              <p>
-                Lecture notes, PDFs, slides and other
-                study resources will appear here.
-              </p>
+  <button
+    class="secondary-btn"
+    type="button"
+    onclick="loadCourseMaterials()"
+  >
+    View Materials
+  </button>
 
-              <button
-                class="secondary-btn"
-                type="button"
-              >
-                View Materials
-              </button>
-
-            </article>
-
+</article>
 
 
             <!-- ASSIGNMENTS -->
@@ -374,6 +372,37 @@
 
         </section>
 
+
+<!-- COURSE MATERIALS DISPLAY -->
+
+<section
+  class="course-detail-section"
+  id="courseMaterialsSection"
+  style="display: none;"
+>
+
+  <div class="course-section-header">
+
+    <div>
+
+      <span class="courses-label">
+        LEARNING RESOURCES
+      </span>
+
+      <h3>
+        Study Materials
+      </h3>
+
+    </div>
+
+  </div>
+
+  <div
+    id="courseMaterialsContainer"
+    class="course-section-grid"
+  ></div>
+
+</section>
 
 
         <!-- MY PROGRESS -->

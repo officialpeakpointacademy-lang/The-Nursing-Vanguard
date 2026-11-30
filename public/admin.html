@@ -196,48 +196,6 @@
 
 </header>
 
-
-  <!-- TOPBAR -->
-
-  <div>
-    <span class="eyebrow">
-      ADMINISTRATION
-    </span>
-
-    <h1>
-      Admin Dashboard
-    </h1>
-  </div>
-
-</div>
-
-    <div class="topbar-user">
-
-      <div
-        id="adminAvatar"
-        class="avatar"
-      >
-        A
-      </div>
-
-      <div>
-
-        <strong id="adminName">
-          Administrator
-        </strong>
-
-        <span>
-          Super Admin
-        </span>
-
-      </div>
-
-    </div>
-
-  </header>
-
-
-
   <!-- =========================================
        DASHBOARD INTRO
   ========================================= -->
@@ -556,6 +514,109 @@
 
   </section>
 
+  <!-- =========================================
+     WEEKLY ASSESSMENT MANAGEMENT
+========================================= -->
+
+<section class="admin-panel" id="weeklyAssessmentPanel">
+
+  <h2>Weekly Assessment Management</h2>
+
+  <p>
+    Manage physical Saturday assessments,
+    record scores and view semester standings.
+  </p>
+
+  <div class="form-grid">
+
+    <div>
+      <label for="waSemester">Semester</label>
+      <input
+        type="text"
+        id="waSemester"
+        placeholder="e.g. 2026/2027 First Semester"
+      />
+    </div>
+
+    <div>
+      <label for="waDate">Assessment Date</label>
+      <input
+        type="date"
+        id="waDate"
+      />
+    </div>
+
+    <div>
+      <label for="waTitle">Assessment Title</label>
+      <input
+        type="text"
+        id="waTitle"
+        value="Weekly Assessment"
+      />
+    </div>
+
+  </div>
+
+  <div class="form-grid">
+
+    <div>
+      <label for="waNotes">Notes</label>
+      <textarea
+        id="waNotes"
+        placeholder="Optional assessment notes"
+      ></textarea>
+    </div>
+
+  </div>
+
+  <button
+    type="button"
+    id="waCreateBtn"
+  >
+    Create Assessment
+  </button>
+
+  <hr />
+
+  <h3>Assessment Records</h3>
+
+  <div id="waMessage"></div>
+
+  <div id="waAssessmentsContainer">
+    Loading assessments...
+  </div>
+
+  <hr />
+
+  <h3>Semester Leaderboard</h3>
+
+  <div class="form-grid">
+
+    <div>
+      <label for="waLeaderboardSemester">
+        Leaderboard Semester
+      </label>
+
+      <input
+        type="text"
+        id="waLeaderboardSemester"
+        placeholder="e.g. 2026/2027 First Semester"
+      />
+    </div>
+
+  </div>
+
+  <button
+    type="button"
+    id="waLoadLeaderboardBtn"
+  >
+    Load Leaderboard
+  </button>
+
+  <div id="waLeaderboardContainer"></div>
+
+</section>
+
 <!-- =========================================
      CONTRIBUTIONS
 ========================================= -->
@@ -597,12 +658,11 @@
           Contribution Month
         </label>
 
-        <input
-          type="month"
-          id="contributionPeriod"
-          value="2026-11"
-        >
-
+      <input
+  type="month"
+  id="contributionPeriod"
+  value="2026-10"
+>
       </div>
 
       <div class="admin-form-group">
@@ -659,6 +719,52 @@
       aria-live="polite"
     ></div>
 
+<!-- CONTRIBUTION REPORT ACTIONS -->
+
+<div class="admin-panel contribution-report-panel">
+
+  <div class="admin-course-list-header">
+
+    <div>
+      <h3>Contribution Report</h3>
+
+      <p class="muted">
+        Export the selected month's contribution register
+        for financial records and reconciliation.
+      </p>
+    </div>
+
+  </div>
+
+  <div class="admin-learning-toolbar">
+
+    <div class="admin-form-group">
+
+      <label>Selected Reporting Month</label>
+
+      <strong id="contributionReportPeriod">
+        October 2026
+      </strong>
+
+    </div>
+
+    <div class="admin-form-group">
+
+      <label>Export</label>
+
+      <button
+        type="button"
+        id="exportContributionReportBtn"
+        class="btn btn-secondary"
+      >
+        Export CSV Report
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
 
     <!-- SEARCH AND FILTER -->
 
@@ -1294,6 +1400,157 @@
 
 </section>
 
+<!-- COURSE STUDY MATERIALS MANAGER -->
+
+<section
+  id="study-materials"
+  class="admin-section"
+>
+
+  <div class="admin-material-manager">
+
+    <div class="admin-material-heading">
+
+      <h3>Study Materials Manager</h3>
+
+      <p>
+        Upload files, share links or publish written study notes
+        for individual courses.
+      </p>
+
+    </div>
+
+    <form id="adminMaterialForm">
+
+      <div class="admin-form-group">
+
+        <label for="materialCourse">
+          Select Course
+        </label>
+
+        <select id="materialCourse" required>
+          <option value="">Select a course</option>
+        </select>
+
+      </div>
+
+      <div class="admin-form-group">
+
+        <label for="materialTitle">
+          Material Title
+        </label>
+
+        <input
+          type="text"
+          id="materialTitle"
+          placeholder="e.g. Introduction to Anatomy"
+          required
+        >
+
+      </div>
+
+      <div class="admin-form-group">
+
+        <label for="materialDescription">
+          Description
+        </label>
+
+        <textarea
+          id="materialDescription"
+          rows="3"
+          placeholder="Brief description of the material"
+        ></textarea>
+
+      </div>
+
+      <div class="admin-form-group">
+
+        <label for="materialBody">
+          Text Content (optional)
+        </label>
+
+        <textarea
+          id="materialBody"
+          rows="6"
+          placeholder="Paste study notes or text content here..."
+        ></textarea>
+
+      </div>
+
+      <div class="admin-form-group">
+
+        <label for="materialUrl">
+          External Material Link (optional)
+        </label>
+
+        <input
+          type="url"
+          id="materialUrl"
+          placeholder="https://..."
+        >
+
+        <small>
+          Link to Google Drive, external PDF or another resource.
+        </small>
+
+      </div>
+
+      <div class="admin-form-group">
+
+        <label for="materialFile">
+          Upload a File (optional)
+        </label>
+
+        <input
+          type="file"
+          id="materialFile"
+          accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt"
+        >
+
+        <small>
+          PDF, Word, PowerPoint, JPG, PNG, WebP or TXT.
+          Maximum file size: 20 MB.
+        </small>
+
+      </div>
+
+      <div
+        id="materialUploadStatus"
+        class="admin-form-message"
+        role="status"
+      ></div>
+
+      <button
+        type="submit"
+        class="btn btn-primary"
+        id="saveMaterialBtn"
+      >
+        Add Study Material
+      </button>
+
+      <div
+        id="adminMaterialMessage"
+        class="admin-form-message"
+        role="status"
+      ></div>
+
+    </form>
+
+    <hr>
+
+    <div class="admin-material-list-header">
+
+      <h3>Existing Materials</h3>
+
+    </div>
+
+    <div id="adminMaterialsList">
+      Select a course to view materials.
+    </div>
+
+  </div>
+
+</section>
 
 <!-- =========================================
      CHALLENGES MANAGEMENT
@@ -1815,17 +2072,29 @@
       </div>
     </div>
 
-    <div class="payment-period-summary">
-      <div>
-        <span>Contribution period</span>
-        <strong id="paymentMemberPeriod">November 2026</strong>
-      </div>
+   
+<div class="payment-period-summary payment-period-multi">
 
-      <div>
-        <span>Amount due</span>
-        <strong id="paymentAmountDue">₦500</strong>
-      </div>
-    </div>
+  <div>
+    <span>Member's contribution months</span>
+    <strong>Select all months covered by this payment</strong>
+  </div>
+
+  <div id="paymentMonthsContainer" class="payment-months-container">
+    <!-- Month checkboxes are generated by admin.js -->
+  </div>
+
+  <div class="payment-total-summary">
+    <span>Selected months</span>
+    <strong id="paymentSelectedMonths">0</strong>
+  </div>
+
+  <div class="payment-total-summary">
+    <span>Total amount to record</span>
+    <strong id="paymentAmountDue">₦0</strong>
+  </div>
+
+</div>
 
     <form id="paymentVerificationForm">
 

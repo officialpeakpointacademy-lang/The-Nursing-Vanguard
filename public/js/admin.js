@@ -1182,6 +1182,8 @@ async function loadAdminCourses() {
 
     adminCourses = data.courses || [];
 
+    populateMaterialsCourseSelect();
+    
     updateAdminCourseStats();
 
     renderAdminCourses();
@@ -2095,6 +2097,34 @@ const contributionMessage =
 
 let adminContributions = [];
 
+function updateContributionReportPeriod() {
+
+  const periodDisplay =
+    document.getElementById(
+      "contributionReportPeriod"
+    );
+
+  if (!periodDisplay) return;
+
+  const period =
+    contributionPeriod.value;
+
+  if (!period) return;
+
+  const [year, month] = period.split("-");
+
+  periodDisplay.textContent =
+    new Date(
+      Number(year),
+      Number(month) - 1,
+      1
+    ).toLocaleDateString("en-NG", {
+      month: "long",
+      year: "numeric"
+    });
+
+}
+
 
 /* =========================================
    CONTRIBUTION HELPERS
@@ -2474,7 +2504,111 @@ async function generateMonthlyContributions() {
 
 }
 
+/* =========================================
+   CONTRIBUTION REPORT EXPORT
+========================================= */
 
+function exportContributionReport() {
+
+  const period = contributionPeriod.value;
+
+  if (!period) {
+    showContributionMessage(
+      "Select a reporting month first.",
+      "error"
+    );
+    return;
+  }
+
+  if (!Array.isArray(adminContributions) ||
+      adminContributions.length === 0) {
+
+    showContributionMessage(
+      "There are no contribution records to export.",
+      "error"
+    );
+
+    return;
+  }
+
+  const headers = [
+    "Member ID",
+    "Member Name",
+    "Month",
+    "Expected Amount",
+    "Paid Amount",
+    "Status",
+    "Payment Date",
+    "Payment Reference",
+    "Remarks"
+  ];
+
+  const rows = adminContributions.map(record => {
+
+const status =
+  record.status ||
+  record.paymentStatus ||
+  "pending";
+  
+    return [
+      record.memberId || "",
+      record.memberName || record.name || "",
+      record.period || period,
+      Number(record.expectedAmount || 0),
+      Number(record.paidAmount || 0),
+      status,
+      record.paymentDate || "",
+      record.paymentReference || "",
+      record.remarks || ""
+    ];
+
+  });
+
+  function escapeCSV(value) {
+
+    const text = String(value ?? "");
+
+    return `"${text.replace(/"/g, '""')}"`;
+
+  }
+
+  const csv = [
+    headers.map(escapeCSV).join(","),
+    ...rows.map(row =>
+      row.map(escapeCSV).join(",")
+    )
+  ].join("\r\n");
+
+  const blob = new Blob(
+    ["\uFEFF", csv],
+    {
+      type: "text/csv;charset=utf-8;"
+    }
+  );
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  link.href = url;
+
+  link.download =
+    `Nursing-Vanguard-Contributions-${period}.csv`;
+
+  document.body.appendChild(link);
+
+  link.click();
+
+  link.remove();
+
+  URL.revokeObjectURL(url);
+
+  showContributionMessage(
+    `Contribution report for ${period} exported successfully.`,
+    "success"
+  );
+
+}
 
 /* =========================================
    PAYMENT VERIFICATION MODAL
@@ -2495,6 +2629,102 @@ function getLocalDateString() {
   const day = String(date.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
+}
+
+
+let selectedPaymentPeriods = [];
+
+function formatContributionPeriod(period) {
+  const [year, month] = period.split("-");
+
+  return new Date(
+    Number(year),
+    Number(month) - 1,
+    1
+  ).toLocaleDateString("en-NG", {
+    month: "long",
+    year: "numeric"
+  });
+}
+
+function renderPaymentMonthOptions(selectedPeriod) {
+  const container = document.getElementById(
+    "paymentMonthsContainer"
+  );
+
+  const amountElement = document.getElementById(
+    "paymentAmountDue"
+  );
+
+  const countElement = document.getElementById(
+    "paymentSelectedMonths"
+  );
+
+  const currentPeriod = getLocalDateString().slice(0, 7);
+
+  const lastPeriod =
+    selectedPeriod > currentPeriod
+      ? selectedPeriod
+      : currentPeriod;
+
+  const periods = [];
+
+  let year = 2026;
+  let month = 10;
+
+  while (true) {
+    const period =
+      `${year}-${String(month).padStart(2, "0")}`;
+
+    if (period > lastPeriod) break;
+
+    periods.push(period);
+
+    month++;
+
+    if (month > 12) {
+      month = 1;
+      year++;
+    }
+  }
+
+  selectedPaymentPeriods = [selectedPeriod];
+
+  container.innerHTML = periods.map(period => `
+    <label class="payment-month-option">
+      <input
+        type="checkbox"
+        class="payment-month-checkbox"
+        value="${period}"
+        ${period === selectedPeriod ? "checked" : ""}
+      >
+      <span>${formatContributionPeriod(period)}</span>
+    </label>
+  `).join("");
+
+  function updatePaymentTotal() {
+    selectedPaymentPeriods = Array.from(
+      container.querySelectorAll(
+        ".payment-month-checkbox:checked"
+      )
+    ).map(input => input.value);
+
+    countElement.textContent =
+      selectedPaymentPeriods.length;
+
+    const monthlyAmount =
+      Number(selectedContribution?.expectedAmount) ||
+      500;
+
+    amountElement.textContent =
+      formatContributionMoney(
+        selectedPaymentPeriods.length * monthlyAmount
+      );
+  }
+
+  container.onchange = updatePaymentTotal;
+
+  updatePaymentTotal();
 }
 
 
@@ -2521,11 +2751,7 @@ function recordContributionPayment(recordId) {
   document.getElementById("paymentMemberAvatar").textContent =
     (record.memberName || "M").charAt(0).toUpperCase();
 
-  document.getElementById("paymentMemberPeriod").textContent =
-    record.period || "";
-
-  document.getElementById("paymentAmountDue").textContent =
-    formatContributionMoney(record.expectedAmount || 0);
+  renderPaymentMonthOptions(record.period);
 
   document.getElementById("paymentDate").value =
     getLocalDateString();
@@ -2541,7 +2767,6 @@ function recordContributionPayment(recordId) {
 
   document.getElementById("paymentDate").focus();
 }
-
 
 // CLOSE MODAL
 function closePaymentModal() {
@@ -2598,6 +2823,11 @@ paymentForm.addEventListener("submit", async function(event) {
     return;
   }
 
+if (!selectedPaymentPeriods.length) {
+  alert("Please select at least one contribution month.");
+  return;
+}
+
   const confirmButton =
     document.getElementById("confirmPaymentBtn");
 
@@ -2631,13 +2861,13 @@ paymentForm.addEventListener("submit", async function(event) {
           "Content-Type": "application/json"
         },
 
-        body: JSON.stringify({
-          memberId: selectedContribution.memberId,
-          period: selectedContribution.period,
-          paymentDate,
-          paymentReference,
-          remarks
-        })
+     body: JSON.stringify({
+  memberId: selectedContribution.memberId,
+  periods: selectedPaymentPeriods,
+  paymentDate,
+  paymentReference,
+  remarks
+})
       }
     );
 
@@ -2650,6 +2880,8 @@ paymentForm.addEventListener("submit", async function(event) {
     }
 
     closePaymentModal();
+
+selectedPaymentPeriods = [];
 
     showContributionMessage(
       data.message || "Payment successfully recorded.",
@@ -2760,6 +2992,11 @@ generateContributionsBtn.addEventListener(
 contributionPeriod.addEventListener(
   "change",
   loadAdminContributions
+);
+
+contributionPeriod.addEventListener(
+  "change",
+  updateContributionReportPeriod
 );
 
 contributionSearch.addEventListener(
@@ -3520,6 +3757,416 @@ learningCourseFilter.addEventListener(
 );
 
 /* =========================================
+   WEEKLY ASSESSMENT ADMIN
+========================================= */
+
+const waSemester = document.getElementById("waSemester");
+const waDate = document.getElementById("waDate");
+const waTitle = document.getElementById("waTitle");
+const waNotes = document.getElementById("waNotes");
+const waCreateBtn = document.getElementById("waCreateBtn");
+const waMessage = document.getElementById("waMessage");
+const waAssessmentsContainer = document.getElementById("waAssessmentsContainer");
+const waLeaderboardSemester = document.getElementById("waLeaderboardSemester");
+const waLoadLeaderboardBtn = document.getElementById("waLoadLeaderboardBtn");
+const waLeaderboardContainer = document.getElementById("waLeaderboardContainer");
+
+function waShowMessage(message, type = "success") {
+  waMessage.textContent = message;
+  waMessage.className = type;
+}
+
+async function waLoadAssessments() {
+  try {
+    const response = await fetch("/api/admin/weekly-assessments");
+
+    if (!response.ok) {
+      throw new Error("Unable to load assessments.");
+    }
+
+    const assessments = await response.json();
+
+    if (!assessments.length) {
+      waAssessmentsContainer.innerHTML =
+        "<p>No assessments created yet.</p>";
+      return;
+    }
+
+    assessments.sort((a, b) => b.date.localeCompare(a.date));
+
+    waAssessmentsContainer.innerHTML = assessments.map(a => `
+      <div class="admin-panel wa-assessment-card">
+
+        <h4>${escapeHtml(a.title || "Weekly Assessment")}</h4>
+
+        <p><strong>Date:</strong> ${escapeHtml(a.date)}</p>
+
+        <p><strong>Semester:</strong> ${escapeHtml(a.semester)}</p>
+
+        <p><strong>Status:</strong> ${escapeHtml(a.status)}</p>
+
+        <p>
+          <strong>Recorded entries:</strong>
+          ${(a.scores || []).length}
+        </p>
+
+        <div class="wa-action-buttons">
+
+          <button
+            type="button"
+            onclick="waChangeStatus('${a.id}','completed')"
+          >
+            Mark Completed
+          </button>
+
+          <button
+            type="button"
+            onclick="waChangeStatus('${a.id}','postponed')"
+          >
+            Postpone
+          </button>
+
+          <button
+            type="button"
+            onclick="waChangeStatus('${a.id}','cancelled')"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            onclick="waOpenScoreEntry('${a.id}')"
+          >
+            Enter / Edit Scores
+          </button>
+
+        </div>
+
+        <div
+          id="waScoreEntry-${a.id}"
+          class="wa-score-entry"
+        ></div>
+
+      </div>
+    `).join("");
+
+  } catch (error) {
+    console.error(error);
+
+    waAssessmentsContainer.innerHTML =
+      "<p>Unable to load assessments.</p>";
+  }
+}
+
+async function waCreateAssessment() {
+  const semester = waSemester.value.trim();
+  const date = waDate.value;
+  const title = waTitle.value.trim() || "Weekly Assessment";
+  const notes = waNotes.value.trim();
+
+  if (!semester || !date) {
+    waShowMessage("Semester and date are required.", "error");
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      "/api/admin/weekly-assessments",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          semester,
+          date,
+          title,
+          notes
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to create assessment.");
+    }
+
+    waShowMessage("Assessment created successfully.");
+
+    waTitle.value = "Weekly Assessment";
+    waNotes.value = "";
+
+    await waLoadAssessments();
+
+  } catch (error) {
+    waShowMessage(error.message, "error");
+  }
+}
+
+async function waChangeStatus(id, status) {
+  const confirmation = confirm(
+    `Change this assessment status to ${status}?`
+  );
+
+  if (!confirmation) return;
+
+  try {
+    const response = await fetch(
+      `/api/admin/weekly-assessments/${encodeURIComponent(id)}/status`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ status })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Status update failed.");
+    }
+
+    waShowMessage("Assessment status updated.");
+
+    await waLoadAssessments();
+
+  } catch (error) {
+    waShowMessage(error.message, "error");
+  }
+}
+
+async function waOpenScoreEntry(id) {
+  const container = document.getElementById(`waScoreEntry-${id}`);
+
+  if (!container) return;
+
+  container.innerHTML = "Loading members...";
+
+  try {
+    const response = await fetch("/api/members");
+    if (!response.ok) {
+      throw new Error("Unable to load members.");
+    }
+
+    const members = await response.json();
+
+    if (!Array.isArray(members) || !members.length) {
+      throw new Error("No members returned.");
+    }
+
+    container.innerHTML = `
+      <h4>Score Entry</h4>
+
+      <p>Enter scores out of 10.</p>
+
+      <div class="wa-score-table-wrapper">
+        <table class="wa-score-table">
+
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Attendance</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+
+          <tbody id="waScoreRows-${id}">
+          </tbody>
+
+        </table>
+      </div>
+
+      <button
+        type="button"
+        onclick="waSaveScores('${id}')"
+      >
+        Save All Scores
+      </button>
+    `;
+
+    const rowsContainer = document.getElementById(`waScoreRows-${id}`);
+
+    rowsContainer.innerHTML = members.map(member => `
+      <tr data-member-id="${escapeHtml(member.id)}">
+
+        <td>
+          ${escapeHtml(member.name || member.fullName || member.id)}
+        </td>
+
+        <td>
+          <select class="wa-attendance">
+            <option value="present">Present</option>
+            <option value="absent">Absent</option>
+           <option value="ineligible">Ineligible</option>
+          </select>
+        </td>
+
+        <td>
+          <input
+            type="number"
+            class="wa-score"
+            min="0"
+            max="10"
+            step="0.5"
+            value="0"
+          />
+        </td>
+
+      </tr>
+    `).join("");
+
+   rowsContainer.querySelectorAll(".wa-attendance").forEach(select => {
+  select.addEventListener("change", () => {
+    const scoreInput = select.closest("tr").querySelector(".wa-score");
+
+    scoreInput.disabled = select.value !== "present";
+
+    if (select.value !== "present") {
+      scoreInput.value = "";
+    } else {
+      scoreInput.value = "0";
+    }
+  });
+});
+
+  } catch (error) {
+    console.error(error);
+
+    container.innerHTML = `
+      <p class="error">
+        ${escapeHtml(error.message)}
+      </p>
+    `;
+  }
+}
+
+async function waSaveScores(id) {
+  const rows = document.querySelectorAll(`#waScoreRows-${id} tr`);
+
+  if (!rows.length) {
+    waShowMessage("No score entries found.", "error");
+    return;
+  }
+
+  const scores = Array.from(rows).map(row => {
+    const memberId = row.dataset.memberId;
+    const attendance = row.querySelector(".wa-attendance").value;
+    const score = Number(row.querySelector(".wa-score").value);
+
+    return {
+      memberId,
+      attendance,
+      score: attendance === "present" ? score : null
+    };
+  });
+
+  if (!confirm("Save scores for this assessment?")) {
+    return;
+  }
+
+  try {
+    const response = await fetch(
+      `/api/admin/weekly-assessments/${encodeURIComponent(id)}/scores`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ scores })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to save scores.");
+    }
+
+    waShowMessage("Scores saved successfully.");
+
+    await waLoadAssessments();
+
+  } catch (error) {
+    waShowMessage(error.message, "error");
+  }
+}
+
+async function waLoadLeaderboard() {
+  const semester = waLeaderboardSemester.value.trim();
+
+  if (!semester) {
+    waLeaderboardContainer.innerHTML =
+      "<p>Please enter a semester.</p>";
+    return;
+  }
+
+  waLeaderboardContainer.innerHTML = "Loading leaderboard...";
+
+  try {
+    const response = await fetch(
+      `/api/admin/weekly-assessments/leaderboard/${encodeURIComponent(semester)}`
+    );
+
+    if (!response.ok) {
+      throw new Error("Unable to load leaderboard.");
+    }
+
+    const data = await response.json();
+
+    if (!data.leaderboard.length) {
+      waLeaderboardContainer.innerHTML =
+        "<p>No leaderboard records available.</p>";
+      return;
+    }
+
+    waLeaderboardContainer.innerHTML = `
+      <h4>${escapeHtml(data.semester)}</h4>
+
+      <p>
+        Completed assessments:
+        ${data.assessmentCount}
+      </p>
+
+      <div class="wa-score-table-wrapper">
+        <table class="wa-score-table">
+
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Member</th>
+              <th>Total</th>
+              <th>Attended</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${data.leaderboard.map(member => `
+              <tr>
+                <td>${member.rank}</td>
+                <td>${escapeHtml(member.memberName)}</td>
+                <td>${member.totalScore}</td>
+                <td>${member.attended}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+
+        </table>
+      </div>
+    `;
+
+  } catch (error) {
+    waLeaderboardContainer.innerHTML =
+      `<p class="error">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+waCreateBtn.addEventListener("click", waCreateAssessment);
+waLoadLeaderboardBtn.addEventListener("click", waLoadLeaderboard);
+
+/* =========================================
    INITIALIZE
 ========================================= */
 
@@ -3535,7 +4182,8 @@ async function initializeAdmin() {
     loadAdminLearningRecords(),
     loadAdminCourses(),
     loadAdminContributions(),
-    loadAdminChallenges()
+    loadAdminChallenges(),
+    waLoadAssessments()
   ]);
 
 }
@@ -3635,3 +4283,759 @@ window.addEventListener("resize", () => {
   }
 
 });
+
+
+
+/* =========================================
+   ADMIN COURSE STUDY MATERIALS
+========================================= */
+
+const adminMaterialForm =
+  document.getElementById("adminMaterialForm");
+
+const materialCourse =
+  document.getElementById("materialCourse");
+
+const materialTitle =
+  document.getElementById("materialTitle");
+
+const materialDescription =
+  document.getElementById("materialDescription");
+
+const materialBody =
+  document.getElementById("materialBody");
+
+const materialUrl =
+  document.getElementById("materialUrl");
+
+const materialFile =
+  document.getElementById("materialFile");
+
+const materialUploadStatus =
+  document.getElementById("materialUploadStatus");
+
+const adminMaterialMessage =
+  document.getElementById("adminMaterialMessage");
+
+const adminMaterialsList =
+  document.getElementById("adminMaterialsList");
+
+
+/* =========================================
+   POPULATE COURSE SELECT
+========================================= */
+
+function populateMaterialsCourseSelect() {
+
+  if (!materialCourse) return;
+
+  const selectedValue = materialCourse.value;
+
+  materialCourse.innerHTML = `
+    <option value="">
+      Select a course
+    </option>
+
+    ${adminCourses.map(course => `
+      <option value="${escapeHtml(course.id)}">
+        ${escapeHtml(course.title)}
+        ${course.code
+          ? ` (${escapeHtml(course.code)})`
+          : ""}
+      </option>
+    `).join("")}
+  `;
+
+  if (
+    adminCourses.some(
+      course => course.id === selectedValue
+    )
+  ) {
+    materialCourse.value = selectedValue;
+  }
+
+}
+
+
+/* =========================================
+   FILE VALIDATION
+========================================= */
+
+const ADMIN_MATERIAL_MAX_SIZE =
+  20 * 1024 * 1024;
+
+const ADMIN_MATERIAL_TYPES = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "text/plain"
+]);
+
+function validateAdminMaterialFile(file) {
+
+  if (!file) return "";
+
+  if (
+    file.size <= 0 ||
+    file.size > ADMIN_MATERIAL_MAX_SIZE
+  ) {
+    return "The file must be between 1 byte and 20 MB.";
+  }
+
+  if (
+    !ADMIN_MATERIAL_TYPES.has(file.type)
+  ) {
+    return "Unsupported file type. Please select PDF, Word, PowerPoint, JPG, PNG, WebP or TXT.";
+  }
+
+  return "";
+
+}
+
+
+/* =========================================
+   UPLOAD FILE TO SUPABASE
+========================================= */
+
+async function uploadAdminMaterialFile(
+  file,
+  courseId
+) {
+
+  const validationError =
+    validateAdminMaterialFile(file);
+
+  if (validationError) {
+    throw new Error(validationError);
+  }
+
+  materialUploadStatus.textContent =
+    "Preparing upload...";
+
+  // Step 1: Request signed upload URL
+  const urlResponse = await fetch(
+    "/api/admin/course-material-upload-url",
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        filename: file.name,
+        contentType: file.type,
+        fileSize: file.size,
+        courseId
+      })
+    }
+  );
+
+ 
+const urlResponseText =
+  await urlResponse.text();
+
+let urlData;
+
+try {
+  urlData = urlResponseText
+    ? JSON.parse(urlResponseText)
+    : {};
+} catch {
+
+  console.error(
+    "Upload endpoint returned:",
+    urlResponseText
+  );
+
+  throw new Error(
+    "The server returned an invalid response. Check the server terminal."
+  );
+
+}
+ 
+  if (!urlResponse.ok) {
+    throw new Error(
+      urlData.message ||
+      "Unable to prepare file upload."
+    );
+  }
+
+  if (!urlData.signedURL) {
+    throw new Error(
+      "Upload URL was not returned."
+    );
+  }
+
+  // Step 2: Prepare signed URL
+  let uploadURL = urlData.signedURL;
+
+  if (
+    urlData.token &&
+    !uploadURL.includes("token=")
+  ) {
+
+    uploadURL +=
+      (uploadURL.includes("?") ? "&" : "?") +
+      "token=" +
+      encodeURIComponent(urlData.token);
+
+  }
+
+  materialUploadStatus.textContent =
+    "Uploading file...";
+
+  // Step 3: Upload directly to Storage
+  const uploadResponse = await fetch(
+    uploadURL,
+    {
+      method: "PUT",
+
+      headers: {
+        "Content-Type": file.type,
+        "x-upsert": "false"
+      },
+
+      body: file
+    }
+  );
+
+  if (!uploadResponse.ok) {
+
+    const uploadError =
+      await uploadResponse.text();
+
+    console.error(
+      "Storage upload error:",
+      uploadError
+    );
+
+    throw new Error(
+      "File upload failed. Please try again."
+    );
+
+  }
+
+  materialUploadStatus.textContent =
+    "File uploaded. Saving material...";
+
+  // Step 4: Save metadata in PostgreSQL
+  const metadataResponse = await fetch(
+    `/api/admin/courses/${encodeURIComponent(courseId)}/uploaded-content`,
+    {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        title: materialTitle.value.trim(),
+        description:
+          materialDescription.value.trim(),
+        storagePath: urlData.objectPath,
+        originalFilename: file.name,
+        contentType: file.type,
+        fileSize: file.size
+      })
+    }
+  );
+
+  const metadataData =
+    await metadataResponse.json();
+
+  if (!metadataResponse.ok) {
+
+    throw new Error(
+      metadataData.message ||
+      "File uploaded but metadata could not be saved."
+    );
+
+  }
+
+  return metadataData.material;
+
+}
+
+
+/* =========================================
+   LOAD MATERIALS FOR SELECTED COURSE
+========================================= */
+
+async function loadAdminMaterials() {
+
+  const courseId = materialCourse.value;
+
+  if (!courseId) {
+
+    adminMaterialsList.innerHTML = `
+      <p>Select a course to view its materials.</p>
+    `;
+
+    return;
+
+  }
+
+  adminMaterialsList.innerHTML = `
+    <p>Loading materials...</p>
+  `;
+
+  try {
+
+    const response = await fetch(
+      `/api/admin/courses/${encodeURIComponent(courseId)}/content`
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+
+      throw new Error(
+        data.message ||
+        "Unable to load materials."
+      );
+
+    }
+
+    const materials = data.content || [];
+
+    if (!materials.length) {
+
+      adminMaterialsList.innerHTML = `
+        <div class="admin-material-empty">
+          <p>No study materials have been added to this course yet.</p>
+        </div>
+      `;
+
+      return;
+
+    }
+
+    adminMaterialsList.innerHTML =
+      materials.map(material => {
+
+        const title =
+          escapeHtml(material.title || "");
+
+        const description =
+          escapeHtml(material.description || "");
+
+        const url =
+          safeAdminMaterialURL(
+            material.url || ""
+          );
+
+        const filename =
+          escapeHtml(
+            material.originalFilename || ""
+          );
+
+        const isUploaded =
+          Boolean(material.storagePath);
+
+        return `
+          <article class="admin-material-item">
+
+            <div class="admin-material-item-content">
+
+              <h4>${title}</h4>
+
+              ${
+                description
+                  ? `<p>${description}</p>`
+                  : ""
+              }
+
+              ${
+                isUploaded
+                  ? `
+                    <p class="admin-material-file">
+                      <strong>Uploaded file:</strong>
+                      ${filename}
+                    </p>
+                  `
+                  : ""
+              }
+
+              ${
+                url
+                  ? `
+                    <a
+                      href="${url}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Preview Link
+                    </a>
+                  `
+                  : ""
+              }
+
+              ${
+                material.body
+                  ? `
+                    <details>
+                      <summary>View text content</summary>
+                      <div>
+                        ${escapeHtml(material.body)}
+                      </div>
+                    </details>
+                  `
+                  : ""
+              }
+
+            </div>
+
+            <button
+              type="button"
+              class="admin-material-delete"
+              data-id="${escapeHtml(material.id)}"
+            >
+              Delete
+            </button>
+
+          </article>
+        `;
+
+      }).join("");
+
+    adminMaterialsList
+      .querySelectorAll(
+        ".admin-material-delete"
+      )
+      .forEach(button => {
+
+        button.addEventListener(
+          "click",
+          () => deleteAdminMaterial(
+            button.dataset.id
+          )
+        );
+
+      });
+
+  } catch (error) {
+
+    console.error(
+      "Admin materials loading error:",
+      error
+    );
+
+    adminMaterialsList.innerHTML = `
+      <p>Unable to load materials.</p>
+    `;
+
+  }
+
+}
+
+
+/* =========================================
+   CREATE MATERIAL
+========================================= */
+
+async function createAdminMaterial(event) {
+
+  event.preventDefault();
+
+  const courseId =
+    materialCourse.value;
+
+  const title =
+    materialTitle.value.trim();
+
+  const description =
+    materialDescription.value.trim();
+
+  const body =
+    materialBody.value.trim();
+
+  const url =
+    materialUrl.value.trim();
+
+  const file =
+    materialFile.files[0] || null;
+
+  if (!courseId || !title) {
+
+    adminMaterialMessage.textContent =
+      "Please select a course and enter a title.";
+
+    return;
+
+  }
+
+  if (!file && !body && !url) {
+
+    adminMaterialMessage.textContent =
+      "Please add text content, an external link or upload a file.";
+
+    return;
+
+  }
+
+  if (file) {
+
+    const validationError =
+      validateAdminMaterialFile(file);
+
+    if (validationError) {
+
+      adminMaterialMessage.textContent =
+        validationError;
+
+      return;
+
+    }
+
+  }
+
+  const saveButton =
+    document.getElementById(
+      "saveMaterialBtn"
+    );
+
+  saveButton.disabled = true;
+
+  saveButton.textContent =
+    "Saving...";
+
+  adminMaterialMessage.textContent = "";
+
+  materialUploadStatus.textContent = "";
+
+  let fileSaved = false;
+
+  try {
+
+    // Save uploaded file first
+    if (file) {
+
+      await uploadAdminMaterialFile(
+        file,
+        courseId
+      );
+
+      fileSaved = true;
+
+    }
+
+    // Save text and/or external link
+    if (body || url) {
+
+      const response = await fetch(
+        `/api/admin/courses/${encodeURIComponent(courseId)}/content`,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type": "application/json"
+          },
+
+          body: JSON.stringify({
+            title,
+            description,
+            body,
+            url
+          })
+        }
+      );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+
+        throw new Error(
+          data.message ||
+          "Unable to save text or link material."
+        );
+
+      }
+
+    }
+
+    adminMaterialForm.reset();
+
+    adminMaterialMessage.textContent =
+      fileSaved && (body || url)
+        ? "File, text and/or link materials added successfully."
+        : fileSaved
+          ? "File uploaded and saved successfully."
+          : "Study material added successfully.";
+
+    materialUploadStatus.textContent =
+      fileSaved
+        ? "Upload complete."
+        : "";
+
+    populateMaterialsCourseSelect();
+
+    materialCourse.value =
+      courseId;
+
+    await loadAdminMaterials();
+
+  } catch (error) {
+
+    console.error(
+      "Create material error:",
+      error
+    );
+
+    adminMaterialMessage.textContent =
+      error.message ||
+      "Unable to save material.";
+
+    if (fileSaved) {
+
+      adminMaterialMessage.textContent +=
+        " The uploaded file was saved, but another part of the submission may have failed. Check the materials list before retrying.";
+
+    }
+
+  } finally {
+
+    saveButton.disabled = false;
+
+    saveButton.textContent =
+      "Add Study Material";
+
+  }
+
+}
+
+
+/* =========================================
+   DELETE MATERIAL
+========================================= */
+
+async function deleteAdminMaterial(
+  materialId
+) {
+
+  const courseId =
+    materialCourse.value;
+
+  if (!courseId || !materialId) return;
+
+  const confirmed =
+    window.confirm(
+      "Are you sure you want to delete this study material?"
+    );
+
+  if (!confirmed) return;
+
+  try {
+
+    const response = await fetch(
+      `/api/admin/courses/${encodeURIComponent(courseId)}/content/${encodeURIComponent(materialId)}`,
+      {
+        method: "DELETE"
+      }
+    );
+
+    const data =
+      await response.json();
+
+    if (!response.ok) {
+
+      throw new Error(
+        data.message ||
+        "Unable to delete material."
+      );
+
+    }
+
+    await loadAdminMaterials();
+
+  } catch (error) {
+
+    console.error(
+      "Delete material error:",
+      error
+    );
+
+    window.alert(
+      error.message ||
+      "Unable to delete material."
+    );
+
+  }
+
+}
+
+
+/* =========================================
+   SAFE URL
+========================================= */
+
+function safeAdminMaterialURL(value) {
+
+  try {
+
+    const url = new URL(
+      value,
+      window.location.origin
+    );
+
+    if (
+      url.protocol !== "https:" &&
+      url.protocol !== "http:"
+    ) {
+      return "";
+    }
+
+    return escapeHtml(
+      url.href
+    );
+
+  } catch {
+
+    return "";
+
+  }
+
+}
+
+
+/* =========================================
+   MATERIAL EVENT LISTENERS
+========================================= */
+
+if (adminMaterialForm) {
+
+  adminMaterialForm.addEventListener(
+    "submit",
+    createAdminMaterial
+  );
+
+}
+
+if (materialCourse) {
+
+  materialCourse.addEventListener(
+    "change",
+    loadAdminMaterials
+  );
+
+}
+
+const exportContributionReportBtn =
+  document.getElementById(
+    "exportContributionReportBtn"
+  );
+
+if (exportContributionReportBtn) {
+
+  exportContributionReportBtn.addEventListener(
+    "click",
+    exportContributionReport
+  );
+
+}
